@@ -21,7 +21,8 @@ Security:
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from functools import partial
+from typing import Any
 
 from starlette.datastructures import URLPath
 from starlette.middleware.sessions import SessionMiddleware
@@ -34,9 +35,6 @@ from z8ter.security.csrf import CSRFMiddleware
 from z8ter.security.headers import SecurityHeadersMiddleware
 from z8ter.security.rate_limit import RateLimitMiddleware
 from z8ter.vite import vite_script_tag
-
-if TYPE_CHECKING:
-    pass
 
 logger = logging.getLogger("z8ter")
 
@@ -121,7 +119,7 @@ def use_templating_builder(context: dict[str, Any]) -> None:
     import z8ter
 
     app: Z8ter = context["app"]
-    templates = z8ter.get_templates()
+    templates = z8ter.get_templates(refresh=True)
 
     def _url_for(name: str, filename: str | None = None, **params: Any) -> str:
         if filename is not None:
@@ -155,7 +153,11 @@ def use_vite_builder(context: dict[str, Any]) -> None:
             "Z8ter: 'vite' requires 'templating'. "
             "Call use_templating() before use_vite()."
         )
-    templates.env.globals["vite_script_tag"] = vite_script_tag
+    import z8ter
+
+    templates.env.globals["vite_script_tag"] = partial(
+        vite_script_tag, manifest_dir=z8ter.STATIC_PATH / "js" / ".vite"
+    )
 
 
 def use_errors_builder(context: dict[str, Any]) -> None:
@@ -185,7 +187,7 @@ def publish_auth_repos_builder(context: dict[str, Any]) -> None:
 
     """
     app = context["app"]
-    services = context.setdefault("services", {})
+    services = ensure_services(context)
     session_repo = context["session_repo"]
     user_repo = context["user_repo"]
 
@@ -194,7 +196,7 @@ def publish_auth_repos_builder(context: dict[str, Any]) -> None:
         ("user_repo", user_repo, ["get_user_by_id"]),
     ]:
         for m in methods:
-            if not hasattr(repo, m):
+            if not callable(getattr(repo, m, None)):
                 raise RuntimeError(
                     f"Z8ter: {name} missing required method '{m}'. "
                     f"Provided object: {repo.__class__.__name__}"
@@ -415,8 +417,7 @@ def use_email_builder(context: dict[str, Any]) -> None:
     provider = context.get("email_provider")
     if provider is None:
         kind = (
-            get_config_value(context=context, key="EMAIL_PROVIDER")
-            or "console"
+            get_config_value(context=context, key="EMAIL_PROVIDER") or "console"
         ).lower()
         if kind == "console":
             provider = ConsoleEmailProvider()
@@ -427,12 +428,18 @@ def use_email_builder(context: dict[str, Any]) -> None:
                     "Z8ter: EMAIL_PROVIDER=smtp requires SMTP_HOST in config."
                 )
             port = int(get_config_value(context=context, key="SMTP_PORT") or 587)
-            use_tls = str(
-                get_config_value(context=context, key="SMTP_USE_TLS") or "true"
-            ).lower() == "true"
-            use_ssl = str(
-                get_config_value(context=context, key="SMTP_USE_SSL") or "false"
-            ).lower() == "true"
+            use_tls = (
+                str(
+                    get_config_value(context=context, key="SMTP_USE_TLS") or "true"
+                ).lower()
+                == "true"
+            )
+            use_ssl = (
+                str(
+                    get_config_value(context=context, key="SMTP_USE_SSL") or "false"
+                ).lower()
+                == "true"
+            )
             provider = SMTPEmailProvider(
                 host=host,
                 port=port,
@@ -537,13 +544,21 @@ def use_health_check_builder(context: dict[str, Any]) -> None:
         if include_details:
             # Add service status details
             services = getattr(state, "services", {})
-            response["services"] = {
-                name: "available" for name in services.keys()
-            }
+            response["services"] = {name: "available" for name in services.keys()}
 
         return JSONResponse(response)
 
     # Add route to the app
     route = Route(path, health_check, methods=["GET"], name="health_check")
-    app.starlette_app.routes.append(route)
+    routes = app.starlette_app.routes
+    # Keep the health endpoint reachable in apps with a catch-all view.
+    index = next(
+        (
+            i
+            for i, route in enumerate(routes)
+            if isinstance(route, Route) and route.param_convertors
+        ),
+        len(routes),
+    )
+    routes.insert(index, route)
     state._z8_health_added = True

@@ -4,10 +4,28 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import warnings
+from pathlib import Path
 
 import pytest
 
+import z8ter
 from z8ter.tasks import TaskManager
+
+
+def test_sync_task_inherits_app_directory(tmp_path: Path) -> None:
+    manager = TaskManager()
+    observed: list[Path] = []
+
+    def read_app_dir() -> None:
+        observed.append(z8ter.get_app_dir())
+
+    async def scenario() -> None:
+        z8ter.set_app_dir(tmp_path)
+        await manager.spawn(read_app_dir)
+
+    asyncio.run(scenario())
+    assert observed == [tmp_path.resolve()]
 
 
 def test_startup_tasks_run_on_start() -> None:
@@ -35,9 +53,7 @@ def test_interval_task_runs_repeatedly() -> None:
     manager = TaskManager()
     ticks: list[int] = []
 
-    manager.add_interval_task(
-        lambda: ticks.append(1), seconds=0.02, name="ticker"
-    )
+    manager.add_interval_task(lambda: ticks.append(1), seconds=0.02, name="ticker")
 
     async def scenario() -> None:
         await manager.start()
@@ -68,10 +84,132 @@ def test_interval_decorator_and_run_immediately() -> None:
     assert ticks == [1]
 
 
-def test_invalid_interval_rejected() -> None:
+@pytest.mark.parametrize("seconds", [0, -1, float("nan"), float("inf")])
+def test_invalid_interval_rejected(seconds: float) -> None:
     manager = TaskManager()
     with pytest.raises(ValueError, match="must be > 0"):
-        manager.add_interval_task(lambda: None, seconds=0)
+        manager.add_interval_task(lambda: None, seconds=seconds)
+
+
+def test_interval_registered_during_startup_runs_once_after_startup() -> None:
+    manager = TaskManager()
+    events: list[str] = []
+
+    async def tick() -> None:
+        events.append("tick")
+
+    async def register() -> None:
+        manager.add_interval_task(tick, seconds=60, run_immediately=True)
+        await asyncio.sleep(0)
+        events.append("ready")
+
+    async def scenario() -> None:
+        manager.add_startup_task(register)
+        await manager.start()
+        await asyncio.sleep(0)
+        await manager.stop()
+
+    asyncio.run(scenario())
+    assert events == ["ready", "tick"]
+
+
+def test_cancelled_startup_cleans_up_and_allows_restart() -> None:
+    async def scenario() -> None:
+        manager = TaskManager()
+        running = asyncio.Event()
+        stopped = asyncio.Event()
+
+        async def job() -> None:
+            running.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                stopped.set()
+
+        async def startup() -> None:
+            if not stopped.is_set():
+                manager.spawn(job)
+                await asyncio.Event().wait()
+
+        manager.add_startup_task(startup)
+        start = asyncio.create_task(manager.start())
+        await asyncio.wait_for(running.wait(), timeout=1)
+        start.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await start
+        assert not manager.started
+        assert stopped.is_set()
+        await manager.start()
+        assert manager.started
+        await manager.stop()
+
+    asyncio.run(scenario())
+
+
+def test_stop_cancels_standalone_spawn_before_first_tick() -> None:
+    async def scenario() -> None:
+        manager = TaskManager()
+        task = manager.spawn(asyncio.sleep, 60)
+        await manager.stop()
+        assert task.cancelled()
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        asyncio.run(scenario())
+    assert not any("never awaited" in str(w.message) for w in caught)
+
+
+def test_shutdown_timeout_tracks_late_interval_until_it_finishes(caplog) -> None:
+    async def scenario() -> None:
+        manager = TaskManager()
+        running = asyncio.Event()
+        release = asyncio.Event()
+
+        @manager.interval(seconds=60, run_immediately=True)
+        async def tick() -> None:
+            running.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                await release.wait()
+
+        await manager.start()
+        await asyncio.wait_for(running.wait(), timeout=1)
+        await manager.stop(timeout=0)
+        assert len(manager._running_tasks) == 1
+        late_task = next(iter(manager._running_tasks))
+        await manager.start()
+        release.set()
+        await asyncio.wait_for(late_task, timeout=1)
+        assert late_task not in manager._running_tasks
+        await manager.stop()
+
+    with caplog.at_level(logging.WARNING, logger="z8ter.tasks"):
+        asyncio.run(scenario())
+    assert "1 background task(s) still running" in caplog.text
+
+
+def test_shutdown_rejects_new_work_from_cancellation_handlers() -> None:
+    async def scenario() -> None:
+        manager = TaskManager()
+        rejected = asyncio.Event()
+
+        async def job() -> None:
+            try:
+                await asyncio.sleep(60)
+            finally:
+                with pytest.raises(RuntimeError, match="during shutdown"):
+                    manager.spawn(asyncio.sleep, 60)
+                rejected.set()
+
+        await manager.start()
+        manager.spawn(job)
+        await asyncio.sleep(0)
+        await manager.stop()
+        assert rejected.is_set()
+        assert not manager._running_tasks
+
+    asyncio.run(scenario())
 
 
 def test_failing_task_logged_and_schedule_survives(caplog) -> None:

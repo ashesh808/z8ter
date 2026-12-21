@@ -30,11 +30,10 @@ from collections.abc import Callable, Sequence
 from contextlib import asynccontextmanager
 from typing import Any
 
-logger = logging.getLogger("z8ter")
-
 from starlette.applications import Starlette
 from starlette.routing import Mount, Route
 
+import z8ter
 from z8ter.builders.builder_functions import (
     publish_auth_repos_builder,
     use_app_sessions_builder,
@@ -59,6 +58,8 @@ from z8ter.route_builders import (
     build_routes_from_apis,
     build_routes_from_pages,
 )
+
+logger = logging.getLogger("z8ter")
 
 
 class AppBuilder:
@@ -104,8 +105,12 @@ class AppBuilder:
         file_mt = build_file_route()
         if file_mt:
             routes.append(file_mt)
-        routes += build_routes_from_pages()
+        pages = build_routes_from_pages()
+        # Keep explicit and static pages first, then API mounts, before
+        # parameterized views (including a site-wide catch-all).
+        routes.extend(route for route in pages if not route.param_convertors)
         routes += build_routes_from_apis()
+        routes.extend(route for route in pages if route.param_convertors)
         return routes
 
     def use_service(self, obj: object, *, replace: bool = False) -> None:
@@ -199,8 +204,8 @@ class AppBuilder:
         """Enable application-level session cookies (non-auth).
 
         Args:
-            secret_key: Optional signing/encryption key for app sessions. If not
-                provided, a framework default may be used (discouraged for prod).
+            secret_key: Signing key for app sessions. When omitted, configure
+                APP_SESSION_KEY with use_config() before this step.
 
         """
         self.builder_queue.append(
@@ -500,6 +505,7 @@ class AppBuilder:
             starlette_app=starlette_app,
         )
 
+        app.state.app_dir = z8ter.get_app_dir()
         context: dict[str, Any] = {
             "app": app,
             "services": {},
@@ -510,7 +516,8 @@ class AppBuilder:
 
         while self.builder_queue:
             step = self.builder_queue.popleft()
-            if step.name in applied:
+            replacing = step.func is use_service_builder and step.kwargs.get("replace")
+            if step.name in applied and not replacing:
                 if step.idempotent:
                     continue
                 raise RuntimeError(

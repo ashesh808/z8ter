@@ -97,6 +97,7 @@ def test_publish_auth_repos_builder_registers_services() -> None:
     bf.publish_auth_repos_builder(ctx)
 
     services = ctx["services"]
+    assert ctx["app"].state.services is services
     assert "session_repo" in services
     assert "user_repo" in services
 

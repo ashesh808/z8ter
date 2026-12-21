@@ -1,6 +1,9 @@
 version: 2
 updates:
   - package-ecosystem: npm
+    groups:
+      frontend-toolchain:
+        patterns: ["*"]
     directories:
       - /z8ter-app
       - /z8ter/scaffold/create_project_template

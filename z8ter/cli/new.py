@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Iterable
 from dataclasses import dataclass
 from importlib.resources import as_file, files
 from pathlib import Path
@@ -43,7 +42,9 @@ class CopyStats:
     dirs_created: int
 
 
-_SKIP_DIRS: Final[frozenset[str]] = frozenset({"__pycache__"})
+_SKIP_DIRS: Final[frozenset[str]] = frozenset(
+    {"__pycache__", "node_modules", ".venv", ".git"}
+)
 _SKIP_FILES: Final[frozenset[str]] = frozenset({".DS_Store"})
 _SKIP_SUFFIXES: Final[tuple[str, ...]] = (".pyc", ".pyo")
 
@@ -53,15 +54,11 @@ def _should_skip_path(path: Path) -> bool:
     return (
         (bool(path.parts) and path.parts[0] == "views")
         or any(part in _SKIP_DIRS for part in path.parts)
+        or path.name == ".env"
+        or path.name.startswith(".env.")
         or path.name in _SKIP_FILES
         or path.suffix in _SKIP_SUFFIXES
     )
-
-
-def _iter_dirnames(root: Path) -> Iterable[Path]:
-    """Yield all directories under `root`, including `root` itself."""
-    for current, _dirnames, _filenames in os.walk(root):
-        yield Path(current)
 
 
 def _copy_tree(src: Path, dst: Path) -> CopyStats:
@@ -88,18 +85,19 @@ def _copy_tree(src: Path, dst: Path) -> CopyStats:
     dirs_created = 0
     files_copied = 0
 
-    for d in _iter_dirnames(src):
-        if _should_skip_path(d.relative_to(src)):
-            continue
-        rel = d.relative_to(src)
-        target_dir = dst / rel
-        if not target_dir.exists():
-            target_dir.mkdir(parents=True, exist_ok=True)
-            dirs_created += 1
-
-    for current, _dirnames, filenames in os.walk(src):
+    for current, dirnames, filenames in os.walk(src):
         current_path = Path(current)
         rel_dir = current_path.relative_to(src)
+        dirnames[:] = [
+            name
+            for name in dirnames
+            if not _should_skip_path(rel_dir / name)
+            and not (current_path / name).is_symlink()
+        ]
+        target_dir = dst / rel_dir
+        if not target_dir.exists():
+            target_dir.mkdir(parents=True)
+            dirs_created += 1
         for name in filenames:
             s = current_path / name
             rel_path = s.relative_to(src)
@@ -107,7 +105,7 @@ def _copy_tree(src: Path, dst: Path) -> CopyStats:
                 continue
             d = (dst / rel_dir) / name
             try:
-                if not s.is_file():
+                if s.is_symlink() or not s.is_file():
                     continue
                 d.write_bytes(s.read_bytes())
             except OSError as exc:

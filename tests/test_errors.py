@@ -34,3 +34,33 @@ def test_error_handlers_return_json_payloads() -> None:
     resp = client.get("/server")
     assert resp.status_code == 500
     assert resp.json() == {"ok": False, "error": {"message": "Internal server error"}}
+
+
+def test_http_exception_preserves_headers_and_escapes_html() -> None:
+    async def restricted(request):
+        raise HTTPException(401, "A & B", headers={"WWW-Authenticate": "Bearer"})
+
+    app = Starlette(routes=[Route("/", restricted)])
+    register_exception_handlers(Z8ter(starlette_app=app))
+    with TestClient(app) as client:
+        response = client.get("/", headers={"Accept": "text/html"})
+        assert response.headers["WWW-Authenticate"] == "Bearer"
+        assert "A &amp; B" in response.text
+        response = client.get("/")
+        assert response.headers["WWW-Authenticate"] == "Bearer"
+        assert response.json()["error"]["message"] == "A & B"
+        assert "GET" in client.post("/").headers["Allow"]
+
+
+def test_empty_statuses_do_not_receive_an_error_body() -> None:
+    async def empty(request):
+        raise HTTPException(request.path_params["code"], headers={"ETag": '"v1"'})
+
+    app = Starlette(routes=[Route("/{code:int}", empty)])
+    register_exception_handlers(Z8ter(starlette_app=app))
+    with TestClient(app) as client:
+        for code in (204, 304):
+            response = client.get(f"/{code}")
+            assert response.status_code == code
+            assert response.headers["ETag"] == '"v1"'
+            assert response.content == b""

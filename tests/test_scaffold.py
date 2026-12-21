@@ -59,6 +59,10 @@ def test_new_project_skips_known_junk_files(
     (template / "__pycache__" / "junk.pyc").write_bytes(b"junk")
     (template / ".DS_Store").write_text("junk")
 
+    (template / ".env.local").write_text("LOCAL_SETTING=1")
+    (template / "node_modules").mkdir()
+    (template / "node_modules" / "pkg.js").touch()
+    (template / "shortcut").symlink_to(template / "templates" / "base.jinja")
     monkeypatch.setattr("z8ter.cli.new._template_root_path", lambda: template)
 
     target = tmp_path / "my_app"
@@ -70,3 +74,6 @@ def test_new_project_skips_known_junk_files(
     assert not (target / "views").exists()
     assert not (target / "__pycache__").exists()
     assert not (target / ".DS_Store").exists()
+    assert not (target / ".env.local").exists()
+    assert not (target / "node_modules").exists()
+    assert not (target / "shortcut").exists()

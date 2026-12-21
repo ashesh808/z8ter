@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
+import math
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -53,11 +54,18 @@ class IntervalTask:
     kwargs: dict = field(default_factory=dict)
 
 
+@dataclass
+class _Run:
+    """Identify one lifespan so late tasks cannot resume on a new start."""
+
+    ready: bool = False
+
+
 class TaskManager:
     """Run startup, interval, and fire-and-forget tasks on the event loop.
 
     Lifecycle:
-        - Register tasks any time before (or after) `start()`.
+        - Register startup tasks before `start()`, interval tasks at any time.
         - `start()` launches startup tasks then interval loops.
         - `stop()` cancels all loops and awaits spawned tasks briefly.
 
@@ -72,18 +80,17 @@ class TaskManager:
         self._interval_specs: list[IntervalTask] = []
         self._startup_funcs: list[tuple[TaskFunc, tuple, dict]] = []
         self._running_tasks: set[asyncio.Task] = set()
-        self._started = False
+        self._run: _Run | None = None
+        self._stopping = False
 
     @property
     def started(self) -> bool:
-        """Whether `start()` has run (and `stop()` has not)."""
-        return self._started
+        """Whether startup has completed and shutdown has not begun."""
+        return self._run is not None and self._run.ready
 
     # -------- Registration --------
 
-    def add_startup_task(
-        self, func: TaskFunc, *args: Any, **kwargs: Any
-    ) -> None:
+    def add_startup_task(self, func: TaskFunc, *args: Any, **kwargs: Any) -> None:
         """Register a one-shot task executed when the app starts.
 
         Args:
@@ -115,22 +122,22 @@ class TaskManager:
             kwargs: Keyword arguments for the callable.
 
         Raises:
-            ValueError: If `seconds` is not positive.
+            ValueError: If `seconds` is not positive and finite.
 
         """
-        if seconds <= 0:
-            raise ValueError("Z8ter: interval task seconds must be > 0.")
+        if not math.isfinite(seconds) or seconds <= 0:
+            raise ValueError("Z8ter: interval task seconds must be > 0 and finite.")
         spec = IntervalTask(
             func=func,
             seconds=seconds,
-            name=name or getattr(func, "__name__", "task"),
+            name=name or getattr(func, "__name__", None) or "task",
             run_immediately=run_immediately,
             args=args,
             kwargs=kwargs or {},
         )
         self._interval_specs.append(spec)
-        if self._started:
-            self._launch_interval(spec)
+        if self._run is not None and self._run.ready:
+            self._launch_interval(spec, self._run)
 
     def interval(
         self,
@@ -170,24 +177,21 @@ class TaskManager:
     # -------- Execution --------
 
     async def _call(self, func: TaskFunc, *args: Any, **kwargs: Any) -> Any:
-        """Invoke a callable, offloading sync functions to the executor."""
-        result = None
+        """Invoke sync functions in a thread with the current app context."""
         if inspect.iscoroutinefunction(func):
-            result = await func(*args, **kwargs)
-        else:
-            loop = asyncio.get_running_loop()
-            result = await loop.run_in_executor(
-                None, lambda: func(*args, **kwargs)
-            )
-            # A sync wrapper may still return an awaitable.
-            if isinstance(result, Awaitable):
-                result = await result
+            return await func(*args, **kwargs)
+        result = await asyncio.to_thread(func, *args, **kwargs)
+        # A sync wrapper may still return an awaitable.
+        if isinstance(result, Awaitable):
+            return await result
         return result
 
-    async def _run_safely(self, name: str, coro: Awaitable[Any]) -> None:
-        """Await a coroutine, logging (not raising) any exception."""
+    async def _run_safely(
+        self, name: str, func: TaskFunc, args: tuple, kwargs: dict
+    ) -> None:
+        """Create the coroutine only once scheduled, logging ordinary failures."""
         try:
-            await coro
+            await self._call(func, *args, **kwargs)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -214,31 +218,36 @@ class TaskManager:
         Returns:
             The created `asyncio.Task` (awaitable if the caller cares).
 
+        Raises:
+            RuntimeError: If shutdown is in progress or no event loop is running.
+
         """
-        label = name or getattr(func, "__name__", "task")
+        if self._stopping:
+            raise RuntimeError("Z8ter: cannot spawn a task during shutdown.")
+        label = name or getattr(func, "__name__", None) or "task"
         task = asyncio.get_running_loop().create_task(
-            self._run_safely(label, self._call(func, *args, **kwargs))
+            self._run_safely(label, func, args, kwargs),
+            name=f"z8ter-task-{label}",
         )
         self._running_tasks.add(task)
         task.add_done_callback(self._running_tasks.discard)
         return task
 
-    async def _interval_loop(self, spec: IntervalTask) -> None:
+    async def _interval_loop(self, spec: IntervalTask, run: _Run) -> None:
         """Run one interval task forever (until cancelled)."""
-        if spec.run_immediately:
-            await self._run_safely(
-                spec.name, self._call(spec.func, *spec.args, **spec.kwargs)
-            )
-        while True:
+        if not spec.run_immediately:
             await asyncio.sleep(spec.seconds)
-            await self._run_safely(
-                spec.name, self._call(spec.func, *spec.args, **spec.kwargs)
-            )
+        while self._run is run:
+            await self._run_safely(spec.name, spec.func, spec.args, spec.kwargs)
+            # A user task may have caught cancellation during shutdown.
+            if self._run is not run:
+                break
+            await asyncio.sleep(spec.seconds)
 
-    def _launch_interval(self, spec: IntervalTask) -> None:
+    def _launch_interval(self, spec: IntervalTask, run: _Run) -> None:
         """Create the asyncio task driving one interval spec."""
         task = asyncio.get_running_loop().create_task(
-            self._interval_loop(spec), name=f"z8ter-interval-{spec.name}"
+            self._interval_loop(spec, run), name=f"z8ter-interval-{spec.name}"
         )
         self._running_tasks.add(task)
         task.add_done_callback(self._running_tasks.discard)
@@ -248,14 +257,25 @@ class TaskManager:
 
         Idempotent: a second call while running is a no-op.
         """
-        if self._started:
+        if self._stopping:
+            raise RuntimeError("Z8ter: cannot start tasks during shutdown.")
+        if self._run is not None:
             return
-        self._started = True
-        for func, args, kwargs in self._startup_funcs:
-            label = getattr(func, "__name__", "startup-task")
-            await self._run_safely(label, self._call(func, *args, **kwargs))
-        for spec in self._interval_specs:
-            self._launch_interval(spec)
+        run = self._run = _Run()
+        try:
+            for func, args, kwargs in self._startup_funcs:
+                label = getattr(func, "__name__", "startup-task")
+                await self._run_safely(label, func, args, kwargs)
+                if self._run is not run:
+                    return
+            # Startup hooks may have registered intervals. Launch them only now.
+            run.ready = True
+            for spec in self._interval_specs:
+                self._launch_interval(spec, run)
+        except BaseException:
+            if self._run is run:
+                await self.stop()
+            raise
         if self._interval_specs:
             logger.info(
                 "Task manager started with %d interval task(s)",
@@ -269,13 +289,23 @@ class TaskManager:
             timeout: Seconds to wait for tasks to finish after cancellation.
 
         """
-        if not self._started:
+        if self._stopping or (self._run is None and not self._running_tasks):
             return
-        self._started = False
-        tasks = list(self._running_tasks)
-        for task in tasks:
-            task.cancel()
-        if tasks:
-            await asyncio.wait(tasks, timeout=timeout)
-        self._running_tasks.clear()
+        self._run = None
+        self._stopping = True
+        try:
+            # A managed task can itself request shutdown. Never await it here.
+            tasks = self._running_tasks.difference([asyncio.current_task()])
+            for task in tasks:
+                task.cancel()
+            if tasks:
+                _, pending = await asyncio.wait(tasks, timeout=timeout)
+                if pending:
+                    # Keep references until the original done callbacks run.
+                    logger.warning(
+                        "%d background task(s) still running after shutdown timeout",
+                        len(pending),
+                    )
+        finally:
+            self._stopping = False
         logger.info("Task manager stopped")

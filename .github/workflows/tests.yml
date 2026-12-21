@@ -36,6 +36,23 @@ jobs:
       - name: Verify package build
         run: python -m build
 
+      - name: Exercise the installed wheel and starter outside the repository
+        run: |
+          python -m pip install --force-reinstall --no-deps dist/*.whl
+          cd "$RUNNER_TEMP"
+          z8 new example
+          cd example
+          python - <<'PY'
+          from main import app
+          from starlette.testclient import TestClient
+
+          assert app.debug is False
+          with TestClient(app) as client:
+              for path in ["/", "/about", "/api/hello/", "/health"]:
+                  response = client.get(path)
+                  assert response.status_code == 200, (path, response.text)
+          PY
+
       - name: Audit dependencies
         if: matrix.python-version == '3.14'
         run: python -m pip_audit --progress-spinner off

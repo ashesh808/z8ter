@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "z8ter"
-version = "0.3.1"
+version = "0.3.2.dev0"
 description = "Lightweight full-stack async Python web framework built on Starlette designed for rapid development without compromising in UX"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -58,6 +58,9 @@ z8 = "z8ter.cli.main:main"
 Homepage = "https://github.com/ashesh808/Z8ter"
 Issues = "https://github.com/ashesh808/Z8ter/issues"
 
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
+
 [tool.ruff]
 line-length = 88
 
@@ -80,6 +83,8 @@ z8ter = [
 
 [tool.setuptools.exclude-package-data]
 z8ter = [
+  "scaffold/**/node_modules/**/*",
+  "scaffold/**/.venv/**/*",
   "scaffold/**/__pycache__/*",
   "scaffold/**/*.pyc",
   "scaffold/**/*.pyo",
@@ -96,7 +101,7 @@ include-package-data = true
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["z8ter", "z8ter.*"]
-exclude = ["z8ter.cli.scaffold_dev*", "z8ter.scaffold.create_project_template.views*"]
+exclude = ["z8ter.scaffold.create_project_template.node_modules*", "z8ter.cli.scaffold_dev*", "z8ter.scaffold.create_project_template.views*"]
 namespaces = true
 
 [dependency-groups]

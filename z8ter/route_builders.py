@@ -122,14 +122,14 @@ def _import_module_for(file_path: Path, pkg_name: str | None, root: str) -> obje
 def _iter_page_classes(mod) -> Iterable[type[HTTPEndpoint]]:
     """Yield subclasses of `View` (excluding the base class) from a module."""
     for _, obj in inspect.getmembers(mod, inspect.isclass):
-        if issubclass(obj, View) and obj is not View:
+        if obj.__module__ == mod.__name__ and issubclass(obj, View) and obj is not View:
             yield obj
 
 
 def _iter_api_classes(mod) -> Iterable[type[API]]:
     """Yield subclasses of `API` (excluding the base class) from a module."""
     for _, obj in inspect.getmembers(mod, inspect.isclass):
-        if issubclass(obj, API) and obj is not API:
+        if obj.__module__ == mod.__name__ and issubclass(obj, API) and obj is not API:
             yield obj
 
 
@@ -154,6 +154,17 @@ def _url_from_file(root: Path, file_path: Path) -> str:
         parts = parts[:-1]
     url = "/" + "/".join(parts)
     return url or "/"
+
+
+def _segment_priority(segment: str) -> int:
+    """Match literals, typed values, strings, then multi-segment paths."""
+    if "{" not in segment:
+        return 0
+    if ":path}" in segment:
+        return 3
+    if ":" not in segment or ":str}" in segment:
+        return 2
+    return 1
 
 
 # ---------- builders ----------
@@ -183,7 +194,7 @@ def build_routes_from_pages(pages_dir: str = "endpoints.views") -> list[Route]:
 
     for root in roots:
         root_path = Path(root)
-        for file_path in root_path.rglob("*.py"):
+        for file_path in sorted(root_path.rglob("*.py")):
             if file_path.name == "__init__.py":
                 continue
             mod = _import_module_for(file_path, pkg_name, root)
@@ -194,11 +205,15 @@ def build_routes_from_pages(pages_dir: str = "endpoints.views") -> list[Route]:
             for cls in classes:
                 path = getattr(cls, "path", None) or base_path
                 if path in seen_paths and getattr(cls, "path", None) is None:
-                    path = f"{base_path}/{cls.__name__.lower()}"
+                    path = f"{base_path.rstrip('/')}/{cls.__name__.lower()}"
                 if path not in seen_paths:
                     routes.append(Route(path, endpoint=cls))
                     seen_paths.add(path)
-    return routes
+
+    def priority(route: Route) -> tuple[int, ...]:
+        return tuple(_segment_priority(part) for part in route.path.split("/"))
+
+    return sorted(routes, key=priority)
 
 
 def build_routes_from_apis(api_dir: str = "endpoints.api") -> list[Mount]:
@@ -222,7 +237,7 @@ def build_routes_from_apis(api_dir: str = "endpoints.api") -> list[Mount]:
     mounts: list[Mount] = []
     for root in roots:
         root_path = Path(root)
-        for file_path in root_path.rglob("*.py"):
+        for file_path in sorted(root_path.rglob("*.py")):
             if file_path.name == "__init__.py":
                 continue
             mod = _import_module_for(file_path, pkg_name, root)
@@ -231,7 +246,8 @@ def build_routes_from_apis(api_dir: str = "endpoints.api") -> list[Mount]:
                 continue
             for cls in classes:
                 mounts.append(cls.build_mount())
-    return mounts
+    # A broad mount would otherwise consume requests for its nested APIs.
+    return sorted(mounts, key=lambda mount: -mount.path.count("/"))
 
 
 def build_file_route() -> Mount | None:

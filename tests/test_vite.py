@@ -29,8 +29,6 @@ def test_vite_script_tag_manifest_mode(
     (manifest_dir / "manifest.json").write_text(json.dumps(manifest))
 
     monkeypatch.setattr(vite, "_get_dist_path", lambda: manifest_dir)
-    monkeypatch.setattr(vite, "_manifest_cache", None)
-    monkeypatch.setattr(vite, "_manifest_mtime", None)
     monkeypatch.setattr(vite, "VITE_DEV_SERVER", "")
 
     markup = str(vite.vite_script_tag("main.ts"))
@@ -40,3 +38,18 @@ def test_vite_script_tag_manifest_mode(
 
     with pytest.raises(KeyError):
         vite.vite_script_tag("unknown.ts")
+
+
+def test_equal_size_manifests_do_not_cross_app_roots(tmp_path, monkeypatch) -> None:
+    import os
+
+    monkeypatch.setattr(vite, "VITE_DEV_SERVER", "")
+    for name in ("one", "two", "one"):
+        folder = tmp_path / name
+        folder.mkdir(exist_ok=True)
+        path = folder / "manifest.json"
+        path.write_text(json.dumps({"app": {"file": f"{name}.js"}}))
+        os.utime(path, (1000, 1000))
+        assert f"/static/js/{name}.js" in vite.vite_script_tag(
+            "app", manifest_dir=folder
+        )

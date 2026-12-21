@@ -15,6 +15,7 @@ Security:
 
 import logging
 import traceback
+from html import escape
 from typing import cast
 
 from starlette.applications import Starlette
@@ -101,7 +102,7 @@ def _html_error_page(status_code: int, message: str) -> str:
 <body>
     <div class="error-container">
         <h1>{status_code}</h1>
-        <p>{message}</p>
+        <p>{escape(message)}</p>
     </div>
 </body>
 </html>"""
@@ -121,17 +122,22 @@ async def http_exc(request: Request, exc: HTTPException) -> Response:
         Response: HTML page for browsers, JSON for API clients.
 
     """
+    if exc.status_code in (204, 304):
+        return Response(status_code=exc.status_code, headers=exc.headers)
+
     message = str(exc.detail) if exc.detail else "An error occurred"
 
     if _wants_html(request):
         return HTMLResponse(
             _html_error_page(exc.status_code, message),
             status_code=exc.status_code,
+            headers=exc.headers,
         )
 
     return JSONResponse(
         {"ok": False, "error": {"message": message}},
         status_code=exc.status_code,
+        headers=exc.headers,
     )
 
 

@@ -26,7 +26,7 @@ from pkgutil import extend_path  # noqa: E402
 __path__ = extend_path(__path__, __name__)  # noqa: E402
 # --------------------------------------------------------------------
 
-__version__ = "0.3.1"
+__version__ = "0.3.2.dev0"
 
 import contextvars
 import os
@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from jinja2 import select_autoescape
 from starlette.templating import Jinja2Templates
 
 # -------- App directory registry (explicit > env > cwd) --------
@@ -44,9 +45,8 @@ _APP_DIR: contextvars.ContextVar[Path | None] = contextvars.ContextVar(
     "Z8TER_APP_DIR_EXPLICIT", default=None
 )
 
-# Thread-safe lock for cache operations (RLock allows reentrant acquisition
-# since get_templates() calls _current_paths() while holding the lock)
-_cache_lock = threading.RLock()
+# Protect the shared, immutable paths snapshot.
+_cache_lock = threading.Lock()
 
 
 def set_app_dir(path: str | Path) -> None:
@@ -141,42 +141,32 @@ def _clear_cache() -> None:
 
     Thread-safe: uses a lock to prevent race conditions.
     """
-    global _paths_cache, _templates_cache
+    global _paths_cache
     with _cache_lock:
         _paths_cache = None
-        _templates_cache = None
+    _templates_cache.set(None)
 
 
-# -------- Lazy module attributes (PEP 562) --------
+# Template globals include app-specific routing helpers. Keep them local to
+# the current context, and check the path even when it came from env or cwd.
+_templates_cache: contextvars.ContextVar[tuple[Path, Jinja2Templates] | None] = (
+    contextvars.ContextVar("z8ter_templates", default=None)
+)
 
-_templates_cache: Jinja2Templates | None = None
 
+def get_templates(*, refresh: bool = False) -> Jinja2Templates:
+    """Get templates for the current app directory, optionally starting fresh."""
+    directory = _current_paths().templates
+    cached = _templates_cache.get()
+    if not refresh and cached is not None and cached[0] == directory:
+        return cached[1]
 
-def get_templates() -> Jinja2Templates:
-    """Return a cached `Jinja2Templates` bound to the current templates dir.
-
-    The cache is invalidated automatically when `set_app_dir(...)` updates the
-    base directory.
-
-    Thread-safe: uses a lock to prevent race conditions during cache updates.
-
-    Returns:
-        A `Jinja2Templates` instance rooted at the resolved templates folder.
-
-    """
-    global _templates_cache
-
-    # Fast path: check cache without lock
-    if _templates_cache is not None:
-        return _templates_cache
-
-    # Slow path: acquire lock and create templates
-    with _cache_lock:
-        # Double-check after acquiring lock
-        if _templates_cache is None:
-            tdir = _current_paths().templates
-            _templates_cache = Jinja2Templates(directory=str(tdir))
-        return _templates_cache
+    templates = Jinja2Templates(directory=str(directory))
+    templates.env.autoescape = select_autoescape(
+        enabled_extensions=("html", "htm", "xml", "jinja", "jinja2", "j2")
+    )
+    _templates_cache.set((directory, templates))
+    return templates
 
 
 # Pre-defined attribute names for lazy access (avoids dict creation on each call)

@@ -15,7 +15,7 @@ A minimal starter template for building web apps with **Z8ter (Starlette + Jinja
 
 * **Python** 3.10+ (3.11+ recommended)
 * **uv** — fast Python package manager ([install guide](https://docs.astral.sh/uv/getting-started/installation/))
-* **Node.js** 20.19+ or 22.12+ and **npm**
+* **Node.js** 22.12+ and **npm**
 * macOS, Linux, or Windows (PowerShell)
 
 ### 2) Clone this template

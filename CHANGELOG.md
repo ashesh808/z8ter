@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased (0.3.2.dev0)
+
+- Discover routes in a stable order. Ignore imported endpoint classes, match
+  literal pages ahead of dynamic ones, and keep API mounts and the health
+  check reachable alongside catch-all views.
+- Honor explicit HEAD handlers, report the allowed methods for an API path,
+  and keep HTTP exception headers and empty 204/304 responses intact.
+- Set response status and headers on rendered views. Reject non-mapping page
+  content and resolve templates, page content and Vite manifests per app.
+- **Check your templates when upgrading.** Z8ter now escapes values in
+  `.jinja`, `.jinja2` and `.j2` templates as well as HTML and XML. Pass plain
+  text for ordinary fields. Configure custom filters on the built app's
+  `app.state.services["templates"].env`.
+- Honor explicit service replacement and publish auth repositories even
+  when no other services are registered.
+- Prevent duplicate interval launches during task startup, preserve context
+  in worker threads, clean up cancelled startup and track unfinished jobs
+  after the shutdown timeout.
+- Generated applications default to debug off for direct ASGI imports.
+  `z8 run dev` still enables debug by default. The frontend toolchain now
+  uses Vite 8 and TypeScript 7 and requires Node.js 22.12 or newer.
+- Exclude local dependency folders and environment files from scaffolding.
+  CI installs the wheel, generates an app and checks its routes outside the
+  repository on each supported Python version.
+
 ## 0.3.1 — 2026-09-06
 
 ### Fixes

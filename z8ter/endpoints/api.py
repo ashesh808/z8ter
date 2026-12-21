@@ -1,20 +1,20 @@
 """Lightweight API base class with a decorator-based endpoint registry.
 
 Usage:
-    # api/hello.py
+    # endpoints/api/hello.py
     from z8ter.endpoints.api import API
+    from z8ter.responses import JSONResponse
 
     class Hello(API):
-        @API.endpoint("GET", "/hello")
+        @API.endpoint("GET", "/")
         async def hello(self, request):
-            return {"ok": True}
+            return JSONResponse({"ok": True})
 
 Discovery & mounting:
 - Subclasses defined under modules starting with `api.` derive an API id from
   their module path: `api.billing.invoices -> "billing/invoices"`.
 - `build_mount()` returns a Starlette `Mount` with the class's registered routes.
-- At the app level, a route builder typically mounts these under a common
-  prefix (e.g., `/api`). This class does *not* add `/api` automatically.
+- The default `endpoints.api.hello` layout mounts at `/api/hello`.
 
 Contract:
 - Decorate instance methods with `@API.endpoint(method, path)`.
@@ -28,8 +28,7 @@ Important limitations:
 
 Caveats:
 - `build_mount()` adds a leading slash to the mount prefix if missing.
-- Legacy: A leading `"endpoints"` segment is trimmed from the derived id for
-  backwards compatibility. New projects should place APIs under `api/` directly.
+- A leading `"endpoints"` segment is trimmed from the derived id.
 """
 
 from __future__ import annotations
@@ -37,13 +36,48 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any, ClassVar
 
+from starlette.exceptions import HTTPException
 from starlette.routing import Mount, Route
+from starlette.types import Receive, Scope, Send
+
+from z8ter.responses import PlainTextResponse
+
+
+class _APIRoute(Route):
+    """Keep per-method route names while sharing a path's HTTP semantics."""
+
+    def __init__(
+        self,
+        path: str,
+        endpoint: Callable[..., Any],
+        method: str,
+        declared: set[str],
+    ) -> None:
+        super().__init__(path, endpoint, methods=[method])
+        # Starlette adds HEAD to every GET. An explicit HEAD handler must
+        # win even when the GET handler was declared first.
+        if method == "GET" and "HEAD" in declared:
+            self.methods = {"GET"}
+        allowed = declared | {"HEAD"} if "GET" in declared else declared
+        self._allow = ", ".join(sorted(allowed))
+
+    async def handle(self, scope: Scope, receive: Receive, send: Send) -> None:
+        # On a partial match Starlette asks only the first matching route
+        # for a 405, so include the other methods declared for this path.
+        if self.methods and scope["method"] not in self.methods:
+            headers = {"Allow": self._allow}
+            if "app" in scope:
+                raise HTTPException(status_code=405, headers=headers)
+            response = PlainTextResponse("Method Not Allowed", 405, headers)
+            await response(scope, receive, send)
+            return
+        await super().handle(scope, receive, send)
 
 
 class API:
     """Base class for decorator-driven API endpoint registration.
 
-    Subclass this in `api/...` modules and decorate methods with `@API.endpoint`
+    Subclass this in `endpoints/api/...` and decorate methods with `@API.endpoint`
     to expose HTTP routes. A subclass's endpoints are collected at import time
     via `__init_subclass__` and later turned into a `Mount` by `build_mount()`.
 
@@ -97,28 +131,27 @@ class API:
             starlette.routing.Mount: mount wrapping each declared endpoint.
 
         Notes:
-            - Higher-level builders often mount this under a shared prefix
-              (e.g., `/api`). Avoid hardcoding `/api` here to keep layering
-              clean and let builders decide composition.
+            - A leading "endpoints" segment is trimmed from the prefix.
             - All routes share a single instance. Do not store request state on self.
-
-        Legacy behavior:
-            A leading "endpoints" segment is trimmed from the prefix for backwards
-            compatibility with older project structures. New projects should place
-            API modules directly under `api/`.
+            - GET includes HEAD unless a HEAD handler is declared at that path.
+            - A 405 response lists all registered methods for that path.
 
         """
-        # Legacy: trim "endpoints" prefix for backwards compatibility
-        prefix: str = f"{cls._api_id}".removeprefix("endpoints")
+        prefix = cls._api_id.removeprefix("endpoints/")
         if not prefix.startswith("/"):
             prefix = f"/{prefix}"
 
         # Create a single instance shared across all routes
         # WARNING: Do not store request-specific state on self
         inst: API = cls()
+        methods_by_path: dict[str, set[str]] = {}
+        for method, subpath, _ in cls._endpoints:
+            methods_by_path.setdefault(subpath, set()).add(method)
         routes: list[Route] = [
-            Route(subpath, endpoint=getattr(inst, func_name), methods=[method])
-            for (method, subpath, func_name) in getattr(cls, "_endpoints", [])
+            _APIRoute(
+                subpath, getattr(inst, func_name), method, methods_by_path[subpath]
+            )
+            for method, subpath, func_name in cls._endpoints
         ]
         return Mount(prefix, routes=routes)
 
@@ -137,7 +170,7 @@ class API:
 
         Example:
             @API.endpoint("GET", "/ping")
-            async def ping(self, request): return {"ok": True}
+            async def ping(self, request): return JSONResponse({"ok": True})
 
         """
 

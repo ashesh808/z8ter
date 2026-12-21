@@ -2,8 +2,8 @@ import os
 
 from z8ter.builders.app_builder import AppBuilder
 
-# Determine if we're in debug mode (default: True for development)
-DEBUG = os.getenv("Z8TER_DEBUG", "true").lower() == "true"
+# The CLI enables debug for development. Direct ASGI imports default to off.
+DEBUG = os.getenv("Z8TER_DEBUG", "false").lower() == "true"
 
 app_builder = AppBuilder()
 app_builder.use_config(".env")

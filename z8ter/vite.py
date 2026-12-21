@@ -7,18 +7,17 @@ Supports two modes:
 
 Caching:
 - The manifest is cached in memory and reloaded if its mtime or size changes.
-- Cache can also be invalidated based on file content hash for reliability.
+- Each app resolves assets relative to its own manifest directory.
 
 Environment variables:
 - VITE_DEV_SERVER: Base URL for Vite dev server (e.g., "http://localhost:5173")
 - VITE_ALWAYS_RELOAD_MANIFEST: If "true", skip caching in prod (for debugging)
 """
 
-import hashlib
 import json
 import logging
 import os
-import threading
+from functools import lru_cache
 from pathlib import Path
 
 from markupsafe import Markup, escape
@@ -33,65 +32,33 @@ VITE_DEV_SERVER = os.getenv("VITE_DEV_SERVER", "").rstrip("/")
 # Debug option to always reload manifest
 ALWAYS_RELOAD_MANIFEST = os.getenv("VITE_ALWAYS_RELOAD_MANIFEST", "").lower() == "true"
 
-# Internal manifest cache with mtime and hash for reliable invalidation
-_manifest_cache: dict[str, object] | None = None
-_manifest_mtime: float | None = None
-_manifest_size: int | None = None
-_manifest_lock = threading.Lock()
-
 
 def _get_dist_path() -> Path:
     """Return the Vite dist directory path, resolved dynamically."""
     return z8ter.STATIC_PATH / "js" / ".vite"
 
 
-def _load_manifest() -> dict:
-    """Load and cache Vite manifest.json, reloading if the file changed.
+@lru_cache(maxsize=16)
+def _cached_manifest(path: Path, mtime_ns: int, size: int, inode: int) -> dict:
+    """Cache parsed manifests by path and file identity, including atomic swaps."""
+    return json.loads(path.read_text(encoding="utf-8"))
 
-    Uses both mtime and file size for cache invalidation, which is more reliable
-    in containerized environments where mtime may not change on file replacement.
 
-    Returns:
-        dict: Parsed manifest mapping entrypoints to asset metadata.
-
-    Raises:
-        FileNotFoundError: If manifest.json is missing in DIST.
-        json.JSONDecodeError: If manifest.json is malformed.
-
-    """
-    global _manifest_cache, _manifest_mtime, _manifest_size
-
-    path = _get_dist_path() / "manifest.json"
+def _load_manifest(directory: Path) -> dict:
+    path = directory / "manifest.json"
+    if ALWAYS_RELOAD_MANIFEST:
+        return json.loads(path.read_text(encoding="utf-8"))
     stat = path.stat()
-
-    # Check if we need to reload (mtime or size changed)
-    needs_reload = (
-        ALWAYS_RELOAD_MANIFEST
-        or _manifest_cache is None
-        or _manifest_mtime != stat.st_mtime
-        or _manifest_size != stat.st_size
-    )
-
-    if needs_reload:
-        with _manifest_lock:
-            # Double-check after acquiring lock
-            if (
-                ALWAYS_RELOAD_MANIFEST
-                or _manifest_cache is None
-                or _manifest_mtime != stat.st_mtime
-                or _manifest_size != stat.st_size
-            ):
-                _manifest_cache = json.loads(path.read_text())
-                _manifest_mtime = stat.st_mtime
-                _manifest_size = stat.st_size
-
-    return _manifest_cache  # type: ignore[return-value]
+    return _cached_manifest(path, stat.st_mtime_ns, stat.st_size, stat.st_ino)
 
 
-def vite_script_tag(entry: str, *, fallback_to_manifest: bool = True) -> Markup:
+def vite_script_tag(
+    entry: str, *, fallback_to_manifest: bool = True, manifest_dir: Path | None = None
+) -> Markup:
     """Return <script> (and preload <link>) tags for a Vite entry.
 
     Args:
+        manifest_dir: Optional app-specific Vite manifest directory.
         entry: Entry filename as declared in Vite (e.g., "main.ts").
         fallback_to_manifest: If True and dev server is configured but manifest
                               exists, fall back to manifest on dev server errors.
@@ -118,13 +85,14 @@ def vite_script_tag(entry: str, *, fallback_to_manifest: bool = True) -> Markup:
         return Markup(f'<script type="module" src="{src}"></script>')
 
     # BUILD/MANIFEST MODE --------------------------------------------
+    directory = manifest_dir or _get_dist_path()
     try:
-        manifest = _load_manifest()
-    except FileNotFoundError:
+        manifest = _load_manifest(directory)
+    except FileNotFoundError as exc:
         raise FileNotFoundError(
-            f"Vite manifest.json not found at {_get_dist_path() / 'manifest.json'}. "
+            f"Vite manifest.json not found at {directory / 'manifest.json'}. "
             "Run 'npm run build' or set VITE_DEV_SERVER for development mode."
-        )
+        ) from exc
 
     if entry not in manifest:
         available = ", ".join(sorted(manifest.keys()))
