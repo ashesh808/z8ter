@@ -4,7 +4,7 @@
 
 These guides target [Z8ter 0.3.1 on PyPI](https://pypi.org/project/z8ter/0.3.1/), the latest public alpha. Sections marked **Unreleased** describe changes on [main](https://github.com/ashesh808/z8ter/tree/main). The quickstart installs the published package.
 
-The starter pairs Python with **Solid, TypeScript, Vite, Tailwind CSS, and DaisyUI**. The [Z8ter website](https://github.com/ashesh808/z8ter-landing) uses Z8ter views and Jinja templates to serve the landing page and these Markdown guides.
+The starter pairs Python with **Solid, TypeScript, Vite, Tailwind CSS, and DaisyUI**. The [Z8ter website](https://z8ter.dev/docs/website) uses Z8ter views and Jinja templates to serve the landing page and these Markdown guides.
 
 ## Features
 

@@ -4,7 +4,7 @@
 
 [Get started](https://z8ter.dev/docs/getting-started) · [Documentation](https://z8ter.dev/docs) · [Changelog](CHANGELOG.md)
 
-The [website](https://github.com/ashesh808/z8ter-landing) uses Z8ter views, Jinja templates and Markdown.
+The [website](https://z8ter.dev/docs/website) uses Z8ter views, Jinja templates and Markdown.
 
 ---
 
