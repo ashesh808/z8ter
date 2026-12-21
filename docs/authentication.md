@@ -58,6 +58,8 @@ Implement the protocols in `z8ter.auth.contracts` with regular `def` methods, no
 
 Store session IDs hashed, enforce expiry/revocation on lookup, and use timezone-aware UTC expiry timestamps. `UserRepo` requires `get_user_by_id(user_id)`, returning a public user mapping or `None`. Keep password hashes out of that public mapping.
 
+On the **unreleased main branch**, the builder checks that `insert`, `revoke`, `get_user_id` and `get_user_by_id` are callable when it registers the repositories. It also publishes them under `request.app.state.services["session_repo"]` and `request.app.state.services["user_repo"]` even when no other service was registered first.
+
 The SQLite and in-memory user repositories also expose synchronous `create_user(email=..., password_hash=..., name=...)`, `get_user_by_email(email)`, and `update_password(user_id, password_hash)`. They generate user IDs themselves. Use a thread pool when calling blocking repository methods directly from an async handler.
 
 ## Passwords

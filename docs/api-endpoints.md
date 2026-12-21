@@ -42,7 +42,20 @@ The default builder scans `endpoints.api` for `API` subclasses. A class in `endp
 
 Mount IDs are derived from the class's module. There is no supported public `api_id` override attribute, and the route builder does not add a second `/api` prefix. The lower-level `build_routes_from_apis(package_or_path)` and Starlette routing can be used for custom composition.
 
-One instance of each API class is shared by its registered handlers. Do not put request-specific values on `self`; use local variables or `request.state`. Only decorated methods declared on the class are collected.
+One instance of each API class is shared by its registered handlers. Keep request-specific values in local variables or `request.state`. Only decorated methods declared on the class are collected. Within a class, declare literal paths such as `/featured` before overlapping patterns such as `/{slug}`.
+
+### HEAD and allowed methods on main (unreleased)
+
+`GET` handles `HEAD` by default. On `main`, an explicit `@API.endpoint("HEAD", "/")` handler takes precedence over `GET` at that same path, even when declared later. Give both handlers the same path pattern and return the same representation headers.
+
+An unsupported method returns HTTP 405 with an `Allow` header listing all methods for that path, including implicit `HEAD`. With the `Products` example above, try these requests while the server is running.
+
+```bash
+curl -I http://127.0.0.1:8000/api/products/
+curl -i -X PUT http://127.0.0.1:8000/api/products/
+```
+
+The first request returns headers without a body. The second returns `Allow: GET, HEAD`. Add a `POST` handler for `/` and the list becomes `GET, HEAD, POST`.
 
 ## Request bodies and validation
 
@@ -87,7 +100,17 @@ Import response classes from `z8ter.responses`: `JSONResponse`, `Response`, `HTM
 
 Returning a Python dict directly is not automatically converted to JSON. Response envelopes such as `{"ok": true, "data": ...}` are an application convention, not a framework requirement.
 
-Use explicit `JSONResponse(..., status_code=...)` for a stable API error shape. You may also raise `starlette.exceptions.HTTPException`; `builder.use_errors()` installs Z8ter's error handlers, whose rendering depends on the request. Unexpected exceptions should not expose internal details in production.
+Pass `status_code` and `headers` directly to a response for full control over its body and metadata.
+
+```python
+return JSONResponse(
+    {"error": "Try again in a minute"},
+    status_code=429,
+    headers={"Retry-After": "60"},
+)
+```
+
+You can also raise `starlette.exceptions.HTTPException`. With `builder.use_errors()`, Z8ter selects HTML or JSON for the request. On the **unreleased main branch**, both formats preserve exception headers such as `Retry-After`, `WWW-Authenticate` and `Allow`. HTTP 204 and 304 responses from this handler have no body.
 
 ## Authentication
 
@@ -107,7 +130,7 @@ Return an explicit set of public fields rather than serializing credentials. Aut
 
 ## Application services
 
-Services you register are available through `request.app.state.services`; repositories are also exposed on application state by the auth builder. Z8ter does not create a general-purpose asynchronous `database.fetch_all()` service. Use the API of your configured storage integration and offload synchronous I/O as needed.
+Access registered services through `request.app.state.services`. The auth builder also exposes repositories on application state. Use the API of your configured storage integration and offload synchronous I/O as needed. See [Configuration](configuration.md) for replacing a service in a test.
 
 ## Next steps
 

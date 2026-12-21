@@ -25,7 +25,6 @@ myapp/
     server-components/            # Jinja macros
   content/
     index.yaml
-    about.yaml
   src/
     css/app.css                   # Tailwind entry
     ts/
@@ -66,6 +65,12 @@ endpoints/api/admin/reports.py       → /api/admin/reports
 ```
 
 A decorator path of `"/"` gives an endpoint with a trailing slash. See [API Endpoints](api-endpoints.md) for the shared-instance contract and custom routing.
+
+## Route order on main (unreleased)
+
+Discovery registers classes defined in each file and skips imported classes. The default builder checks explicit routes and the static mount first, then literal page paths, API mounts and parameterized pages. Nested API mounts precede their parents. An enabled `/health` route precedes discovered parameterized pages.
+
+For example, `/books/new` wins over `/books/{id:int}`, which wins over `/books/{slug}` for numeric IDs. A `/{rest:path}` view handles remaining paths without hiding the API mounts. See [Views & Pages](views.md) for custom paths.
 
 ## Templates and page content
 

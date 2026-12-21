@@ -10,13 +10,15 @@ uv run z8 create_page --help
 ## Create a project
 
 ```bash
-uvx --from z8ter z8 new myapp
+uvx --from z8ter==0.3.1 z8 new myapp
 cd myapp
 uv sync
-npm ci
+npm update
 npm run build
-uv run z8 run dev
+uv run npm run dev
 ```
+
+Pinning the CLI selects the 0.3.1 starter even if an older `z8` is installed. `npm update` refreshes the new app's lockfile within the declared dependency ranges. Review and commit that file, then use `npm ci` for repeat installs.
 
 `z8 new PROJECT_NAME` copies the packaged starter into a new or empty directory. It does not install dependencies. The starter includes Python views/APIs, Jinja templates, a uv project, npm lockfile, Solid custom elements, and Tailwind/Vite configuration.
 
@@ -66,7 +68,9 @@ LAN/WAN are development convenience modes, not a production-hardening switch. Fo
 Z8TER_DEBUG=false uv run uvicorn main:asgi_app --host 0.0.0.0 --port 8000
 ```
 
-In 0.3.1, `z8 run` uses `z8ter.cli.run_server:load_app`. It imports `main`, reuses callable `main.asgi_app` or `main.app` in that order, and otherwise calls `main.app_builder.build()`. Reusing the built app preserves middleware and services instead of consuming the builder queue twice. Export `Z8TER_APP_FACTORY` only when supplying your own ASGI factory. The CLI also defaults `Z8TER_DEBUG` from the mode before importing the app; an explicit environment value is preserved. `PORT=3000 z8 run dev` does not override the CLI port; use `uv run uvicorn main:asgi_app --port 3000` or the Python `run_server(port=3000)` function.
+In 0.3.1, `z8 run` uses `z8ter.cli.run_server:load_app`. It imports `main`, reuses callable `main.asgi_app` or `main.app` in that order, and otherwise calls `main.app_builder.build()`. Reusing the built app preserves middleware and services instead of consuming the builder queue twice. Export `Z8TER_APP_FACTORY` only when supplying your own ASGI factory. The CLI sets a default for `Z8TER_DEBUG` before importing the app and preserves an explicit environment value. See [Configuration](configuration.md) for direct-import defaults.
+
+To change the port, use `uv run uvicorn main:asgi_app --port 3000` or the Python `run_server(port=3000)` function. `z8 run` ignores `PORT`.
 
 ## Frontend development
 

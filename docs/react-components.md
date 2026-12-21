@@ -78,10 +78,10 @@ customElement("demo-greeting", { name: "World" }, (props) => {
 ```
 
 ```jinja
-<demo-greeting name="{{ display_name }}"></demo-greeting>
+<demo-greeting name="{{ display_name | e }}"></demo-greeting>
 ```
 
-Keep normal template escaping enabled. For complex values, serialize deliberately and parse on the client; do not insert untrusted HTML with `innerHTML` or bypass escaping with `safe`.
+The `e` filter escapes the value in the quoted HTML attribute. Use it explicitly in 0.3.1 `.jinja` templates. See [Views & Pages](views.md) for the autoescaping change on `main`. For complex values, serialize deliberately and parse on the client. Avoid inserting untrusted HTML with `innerHTML` or bypassing escaping with `safe`.
 
 ## Page-specific behavior
 
@@ -121,6 +121,15 @@ uv run -- npm run dev
 ```
 
 That command runs the Python server plus CSS and JS build watchers. It is not a Vite HMR server; keep `VITE_DEV_SERVER` unset unless you configure that separate workflow. See [CLI Reference](cli.md).
+
+### Unreleased starter on main
+
+The updated toolchain requires Node.js 22.12+. When migrating from the 0.3.1 starter, update `package.json` and its lockfile together with both configuration files.
+
+- **TypeScript 7** removes `baseUrl`. In `tsconfig.json`, use `"paths": { "@/*": ["./src/ts/*"] }` for the existing imports.
+- **Vite 8** uses `build.rolldownOptions.input` for `src/ts/app.ts`. The starter sets `"type": "module"` in `package.json` and resolves paths from `import.meta.dirname` in `vite.config.ts`.
+
+The manifest key stays `src/ts/app.ts`, so existing `vite_script_tag` calls still work. Run the install, type check, and build above after updating.
 
 ## Using React instead
 

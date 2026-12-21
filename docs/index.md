@@ -2,7 +2,9 @@
 
 **Z8ter** is an async Python web framework built on [Starlette](https://www.starlette.io/). Render pages with Jinja, organize views and APIs by file, and add interactive components where you need them.
 
-The Z8ter 0.3.1 starter pairs Python with **Solid, TypeScript, Vite, Tailwind CSS, and DaisyUI**. The documentation website itself uses Next.js and React.
+These guides target [Z8ter 0.3.1 on PyPI](https://pypi.org/project/z8ter/0.3.1/), the latest public alpha. Sections marked **Unreleased** describe changes on [main](https://github.com/ashesh808/z8ter/tree/main). The quickstart installs the published package.
+
+The starter pairs Python with **Solid, TypeScript, Vite, Tailwind CSS, and DaisyUI**. The [Z8ter website](https://github.com/ashesh808/z8ter-landing) uses Z8ter views and Jinja templates to serve the landing page and these Markdown guides.
 
 ## Features
 
@@ -23,10 +25,10 @@ The Z8ter 0.3.1 starter pairs Python with **Solid, TypeScript, Vite, Tailwind CS
 With Python 3.10+, Node.js 22.12+, npm, and uv installed:
 
 ```bash
-uvx --from z8ter z8 new myapp
+uvx --from z8ter==0.3.1 z8 new myapp
 cd myapp
 uv sync
-npm install
+npm update
 npm run build
 uv run npm run dev
 ```
@@ -37,7 +39,7 @@ No database is required for the starter. For the pip alternative and a guided ex
 
 ## Application Configuration
 
-The generated application registers its integrations with `AppBuilder`:
+Use `AppBuilder` to select the starter integrations. This example keeps debug mode off unless the process environment enables it.
 
 ```python
 import os
@@ -53,11 +55,12 @@ app_builder.use_security_headers()
 app_builder.use_health_check()
 
 app = app_builder.build(
-    debug=os.getenv("Z8TER_DEBUG", "true").lower() == "true"
+    debug=os.getenv("Z8TER_DEBUG", "false").lower() == "true"
 )
+asgi_app = app.starlette_app
 ```
 
-Set `Z8TER_DEBUG=false` in your production environment. Add sessions, authentication, CSRF protection, or rate limiting through the relevant builder methods when your app needs them.
+The 0.3.1 starter defaults to debug mode when imported directly. Set `Z8TER_DEBUG=false` in your production environment. See [Configuration](configuration.md) for CLI and ASGI defaults. Add sessions, authentication, CSRF protection, or rate limiting through the relevant builder methods when your app needs them.
 
 ## Documentation
 

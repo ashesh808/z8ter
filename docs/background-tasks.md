@@ -60,7 +60,11 @@ Startup tasks are awaited in registration order before interval loops start. A s
 
 An interval is the delay **after one run finishes and before the next starts**, not a wall-clock schedule. The default is to wait one interval before the first run; `run_immediately=True` runs once as soon as the interval loop starts.
 
-For tasks needing arguments, use `add_interval_task(func, seconds=..., args=(...), kwargs={...})`. Register startup tasks before the manager starts. Interval tasks added after startup are launched immediately as new interval loops.
+For tasks needing arguments, use `add_interval_task(func, seconds=60, args=(value,), kwargs={})`. Register startup tasks before the manager starts. Adding an interval after startup launches a new loop immediately.
+
+### Startup on main (unreleased)
+
+The manager sets `started` to `True` after the startup hooks finish. Each interval registered during startup launches once after those hooks complete. Use a positive, finite number of seconds. Synchronous tasks inherit the current context, including the directory set with `z8ter.set_app_dir()`.
 
 ## Starting Work from a Handler
 
@@ -92,4 +96,8 @@ Enable background tasks in the application's builder before using this view. The
 
 Ordinary task exceptions are logged with a traceback through `z8ter.tasks`. A failing interval task continues on its next interval; the manager does not retry an individual failed run automatically. Startup-task exceptions are also logged rather than preventing later startup tasks from running, so use application startup logic for checks that must prevent the server from starting.
 
-Shutdown cancels tracked tasks and waits up to five seconds by default. Cancellation cannot forcibly stop a synchronous function already running in an executor thread, and work may be interrupted by a process exit. Tests that depend on startup or shutdown must run the application's lifespan; see [Testing](testing.md).
+Shutdown cancels tracked tasks and waits up to five seconds by default. Cancellation cannot forcibly stop a synchronous function already running in an executor thread. Test the full application lifespan with a `TestClient` context manager as shown in [Testing](testing.md).
+
+### Shutdown on main (unreleased)
+
+If startup is cancelled, the manager cleans up spawned work and can start again. While `stop()` is in progress, `start()` and `spawn()` raise `RuntimeError`. A task that exceeds the shutdown timeout stays tracked until it finishes. The manager logs a warning and prevents old interval loops from resuming on a later start. Use `try`/`finally` to release resources and let cancellation propagate.

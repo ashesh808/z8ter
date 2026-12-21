@@ -8,6 +8,10 @@ Z8ter 0.3.1 requires Starlette `>=1.6,<2`; the published 0.3.0 release required 
 
 Version 0.3.1 also preserves form bodies after CSRF validation and bounds the memory used to replay them, as described below.
 
+## Template escaping
+
+For HTML text and quoted attributes in 0.3.1 `.jinja` templates, use `{{ value | e }}`. The unreleased version on `main` adds `.jinja`, `.jinja2` and `.j2` to the autoescaped extensions. Check any use of `|safe` and keep it limited to trusted HTML. See [Views & Pages](views.md) for examples.
+
 ## Middleware
 
 Set `APP_SESSION_KEY` to a strong secret, then configure your builder before calling `build()`:

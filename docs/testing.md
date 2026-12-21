@@ -108,6 +108,25 @@ python -m pytest
 
 Choose test secrets, repositories, and providers explicitly when adding authentication, CSRF, email, or other integrations to this builder. Changing the app directory alone does not configure those services.
 
+## Checking HTTP behavior on main (unreleased)
+
+After adding the `Products` class from [API Endpoints](api-endpoints.md), test the exact HTTP methods and headers your clients depend on. This example assumes the class has only `GET` at `/` and the generated `main.py` enables `use_errors()`.
+
+```python
+from starlette.testclient import TestClient
+from main import asgi_app
+
+
+def test_product_methods():
+    with TestClient(asgi_app) as client:
+        head = client.head("/api/products/")
+        assert head.status_code == 200
+        assert head.content == b""
+        rejected = client.put("/api/products/")
+        assert rejected.status_code == 405
+        assert set(rejected.headers["Allow"].split(", ")) == {"GET", "HEAD"}
+```
+
 ## Capturing Email
 
 Use `InMemoryEmailProvider` with `EmailService` for a test that sends no external email:

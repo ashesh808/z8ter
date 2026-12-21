@@ -1,6 +1,10 @@
 # Z8ter
 
-**Z8ter** is a lightweight, async Python web framework built on [Starlette](https://www.starlette.io/), designed for rapid development without compromising UX. It combines SSR-first rendering, auto-discovered routes, pluggable authentication, SQLite persistence, security middleware, and CLI tooling into one cohesive developer experience.
+**Z8ter** is an async Python web framework built on [Starlette](https://www.starlette.io/). Serve Jinja pages and JSON APIs from the same app, then add interactive components where you need them.
+
+[Get started](https://z8ter.dev/docs/getting-started) · [Documentation](https://z8ter.dev/docs) · [Changelog](CHANGELOG.md)
+
+The [website](https://github.com/ashesh808/z8ter-landing) uses Z8ter views, Jinja templates and Markdown.
 
 ---
 
@@ -24,27 +28,33 @@
 - **Health Checks** — Built-in `/health` endpoint for container orchestration
 - **Composable Builder** — `AppBuilder` wires config, templating, Vite, sessions, and auth in order
 - **CLI Tooling** — Scaffold projects, pages, APIs, and manage databases with `z8` commands
-- **Modern Frontend** — Vite 7, Solid, TypeScript, Tailwind CSS 4, and DaisyUI 5 in the generated starter
+- **Frontend tooling** — Solid, TypeScript, Vite, Tailwind CSS 4 and DaisyUI 5 in the generated starter
 
 ---
 
 ## Current Release
 
-Version **0.3.1** fixes CSRF form handling, updates the generated starter, and
-refreshes dependencies. It requires **Starlette 1.6 or newer (below 2.0)**,
-where PyPI 0.3.0 supported Starlette below 1.0. Review your Starlette extensions
-and dependency pins when upgrading. See [release notes](CHANGELOG.md).
+[0.3.1](https://pypi.org/project/z8ter/0.3.1/) is the latest release on PyPI. It preserves form fields and uploads after CSRF checks and requires `starlette>=1.6,<2`. Review your Starlette dependency pins when upgrading from 0.3.0.
+
+### Unreleased changes on main
+
+- [Routes](docs/project-structure.md) prioritize specific paths. [API handlers](docs/api-endpoints.md) honor explicit `HEAD` methods and preserve `Allow` and other HTTP exception headers.
+- [Views](docs/views.md) support `status_code` and `headers`. Jinja now autoescapes `.jinja`, `.jinja2` and `.j2` files. On 0.3.1, escape untrusted text explicitly in those templates.
+- Each app uses its own [Jinja environment, page content and Vite manifest](docs/configuration.md). [Background tasks](docs/background-tasks.md) handle startup cancellation and track unfinished work through shutdown.
+- The starter uses Vite 8 and TypeScript 7 and defaults to debug off on direct ASGI imports. [Review the changes](CHANGELOG.md) before migrating an existing project.
 
 ## Quickstart
 
+Use Python 3.10+, Node.js 22.12+, npm and [uv](https://docs.astral.sh/uv/getting-started/installation/). Pin the CLI to get the 0.3.1 starter even if you have an older tool installed.
+
 ```bash
 # Scaffold a new app without installing anything globally
-uvx --from z8ter z8 new myapp
+uvx --from z8ter==0.3.1 z8 new myapp
 cd myapp
 
 # Install dependencies
 uv sync              # Install Python dependencies
-npm install          # Install Node dependencies
+npm update           # Refresh compatible frontend dependencies in this new app
 
 # Build assets, then start frontend watchers and the Python server
 npm run build
@@ -58,17 +68,19 @@ uv run npm run dev
 # Create and activate an environment before installing the CLI
 python3 -m venv .z8ter-env
 source .z8ter-env/bin/activate  # Windows: .z8ter-env\Scripts\Activate.ps1
-python -m pip install z8ter
+python -m pip install z8ter==0.3.1
 z8 new myapp
 cd myapp
 python -m pip install -r requirements.txt
-npm install
+npm update
 npm run build
 npm run dev
 ```
 </details>
 
-Visit `http://localhost:8000` to see your app. Database setup is optional for the basic starter. The frontend watchers rebuild assets; reload the browser after frontend changes.
+Visit [http://127.0.0.1:8000](http://127.0.0.1:8000). The starter runs without a database. Refresh the browser after the frontend watchers rebuild assets.
+
+For a new 0.3.1 project, `npm update` refreshes the bundled lockfile within the declared dependency ranges. Review and commit the updated lockfile, then use `npm ci` on subsequent installs.
 
 ---
 
@@ -76,7 +88,7 @@ Visit `http://localhost:8000` to see your app. Database setup is optional for th
 
 ```bash
 # One-off CLI usage
-uvx --from z8ter z8 --help
+uvx --from z8ter==0.3.1 z8 --help
 
 # Persistent CLI install
 uv tool install z8ter
@@ -130,7 +142,7 @@ myapp/
 import os
 from z8ter.builders.app_builder import AppBuilder
 
-DEBUG = os.getenv("Z8TER_DEBUG", "true").lower() == "true"
+DEBUG = os.getenv("Z8TER_DEBUG", "false").lower() == "true"
 
 builder = AppBuilder()
 builder.use_config(".env")
@@ -143,6 +155,8 @@ builder.use_health_check()
 app = builder.build(debug=DEBUG)
 asgi_app = app.starlette_app  # For uvicorn
 ```
+
+The 0.3.1 starter uses `true` on direct import. Set `Z8TER_DEBUG=false` in deployment or use the default above. `z8 run dev` enables debug mode unless you provide an explicit environment value.
 
 ### With Authentication and Database
 
@@ -291,10 +305,11 @@ builder.use_security_headers(
 from z8ter.security.validators import validate_email, validate_password
 
 errors = []
-if not validate_email(email):
+if not validate_email(email).valid:
     errors.append("Invalid email format")
-if not validate_password(password, min_length=8):
-    errors.append("Password must be at least 8 characters")
+password_check = validate_password(password, min_length=8)
+if not password_check.valid:
+    errors.append(password_check.error)
 ```
 
 ### Account Lockout
@@ -501,7 +516,7 @@ not verified as part of the 0.3.1 update.
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `Z8TER_DEBUG` | Enable debug mode | `false` |
+| `Z8TER_DEBUG` | Enable debug mode | [Depends on the entry point](docs/configuration.md) |
 | `DATABASE_URL` | SQLite URL; pass a configured absolute path for project data | `sqlite:///data/app.db` (resolves to `/data/app.db`) |
 | `APP_SESSION_KEY` | Secret key for sessions (32+ chars) | Required when enabling session/auth features |
 | `VITE_DEV_SERVER` | Vite dev server URL (dev only) | - |
@@ -513,7 +528,8 @@ not verified as part of the 0.3.1 update.
 
 ### Health Check
 
-When `use_health_check()` is enabled, `/health` reports the framework version (it does not probe external services):
+With `use_health_check()`, `/health` reports the installed framework version. It does not probe external services. A 0.3.1 installation returns the following JSON.
+
 ```json
 {"status": "healthy", "version": "0.3.1"}
 ```
