@@ -1,6 +1,6 @@
 {
   "src/ts/app.ts": {
-    "file": "assets/app-DP8Vhz0F.js",
+    "file": "assets/app-X_AtupkO.js",
     "name": "app",
     "src": "src/ts/app.ts",
     "isEntry": true,
@@ -10,14 +10,14 @@
     ]
   },
   "src/ts/pages/about.ts": {
-    "file": "assets/about-M7LxuyN4.js",
+    "file": "assets/about-CKprmPld.js",
     "name": "about",
     "src": "src/ts/pages/about.ts",
     "isDynamicEntry": true
   },
   "src/ts/pages/index.ts": {
-    "file": "assets/index-ByYTkQeJ.js",
-    "name": "index",
+    "file": "assets/pages-CcHODJVI.js",
+    "name": "pages",
     "src": "src/ts/pages/index.ts",
     "isDynamicEntry": true
   }

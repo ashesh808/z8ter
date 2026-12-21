@@ -8,7 +8,7 @@
       "@/*": ["./src/ts/*"]
     },
     "types": ["vite/client", "node"],
-    "jsxImportSource": "solid-js",
+    "jsxImportSource": "@solidjs/web",
     "strict": true,
     "isolatedModules": true,
     "noEmit": true,

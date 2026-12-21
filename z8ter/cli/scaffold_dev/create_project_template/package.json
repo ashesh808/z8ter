@@ -1,14 +1,14 @@
 {
   "type": "module",
   "devDependencies": {
+    "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/cli": "^4.3.5",
     "@types/node": "^26.4.1",
     "concurrently": "^10.0.5",
     "daisyui": "^5.8.3",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
-    "vite": "^8.2.2",
-    "vite-plugin-solid": "^2.11.17"
+    "vite": "^8.2.2"
   },
   "scripts": {
     "dev:css": "npx @tailwindcss/cli -i src/css/app.css -o static/css/output.css -w",
@@ -22,8 +22,9 @@
     "typecheck:watch": "tsc --noEmit --watch"
   },
   "dependencies": {
-    "solid-element": "^1.9.2",
-    "solid-js": "^2.0.5"
+    "@solidjs/element": "^2.0.2",
+    "@solidjs/web": "^2.0.6",
+    "solid-js": "^2.0.6"
   },
   "engines": {
     "node": ">=22.12.0"

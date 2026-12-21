@@ -27,4 +27,4 @@ sections:
   client_demos:
     title: "Client demos"
     text: "Benchmark an API call locally and pretty-print the JSON."
-    ping_endpoint: "/api/hello"
+    ping_endpoint: "/api/hello/"

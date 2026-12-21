@@ -1,17 +1,37 @@
-import { customElement, noShadowDOM } from "solid-element";
-import { createSignal } from "solid-js";
+import { customElement, noShadowDOM } from "@solidjs/element";
+import { createSignal, onCleanup } from "solid-js";
 
-type Props = { text?: string; label?: string; copiedLabel?: string };
-customElement<Props>("z8-copy-button",
-  { text: "pip install -e .", label: "Copy install", copiedLabel: "Copied!" },
-  (p) => {
+customElement(
+  "z8-copy-button",
+  { text: "pip install z8ter", label: "Copy install", copiedLabel: "Copied!" },
+  (props) => {
     noShadowDOM();
-    const [label, setLabel] = createSignal(p.label!);
-    const click = async () => {
-      try { await navigator.clipboard.writeText(p.text!); setLabel(p.copiedLabel!); }
-      catch { setLabel("Copy failed"); }
-      setTimeout(() => setLabel(p.label!), 1200);
+    const [feedback, setFeedback] = createSignal<string | null>(null);
+    let timer: number | undefined;
+    let disposed = false;
+    onCleanup(() => {
+      disposed = true;
+      window.clearTimeout(timer);
+    });
+
+    const copy = async () => {
+      let message: string;
+      try {
+        await navigator.clipboard.writeText(props.text);
+        message = props.copiedLabel;
+      } catch {
+        message = "Copy failed";
+      }
+      if (disposed) return;
+      setFeedback(message);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setFeedback(null), 1200);
     };
-    return <button class="btn btn-sm btn-outline" onClick={click}>{label()}</button>;
+
+    return (
+      <button type="button" class="btn btn-sm btn-outline" onClick={copy}>
+        {feedback() ?? props.label}
+      </button>
+    );
   }
 );
