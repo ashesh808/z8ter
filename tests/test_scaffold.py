@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,28 @@ def test_new_project_copies_template_tree(tmp_path, capsys) -> None:
     assert not (target / "views").exists()
     assert not any(target.rglob("__pycache__"))
     assert not any(path.name == ".DS_Store" for path in target.rglob("*"))
+
+
+def test_new_project_ships_built_assets_and_matching_lockfile(tmp_path: Path) -> None:
+    target = tmp_path / "starter"
+    assert new_project(str(target)) == RC_OK
+
+    package = json.loads((target / "package.json").read_text())
+    packages = json.loads((target / "package-lock.json").read_text())["packages"]
+    for group in ("dependencies", "devDependencies"):
+        assert packages[""][group] == package[group]
+    for name in ("solid-js", "@solidjs/web", "@solidjs/element"):
+        assert packages[f"node_modules/{name}"]["version"].startswith("2.")
+    assert "@solidjs/vite-plugin" in package["devDependencies"]
+
+    assert (target / "static/css/output.css").stat().st_size > 0
+    scripts = target / "static/js"
+    manifest = json.loads((scripts / ".vite/manifest.json").read_text())
+    assert manifest["src/ts/app.ts"]["isEntry"]
+    for entry in manifest.values():
+        assert (scripts / entry["file"]).stat().st_size > 0
+        for key in entry.get("dynamicImports", []):
+            assert key in manifest
 
 
 def test_new_project_rejects_nonempty_directory(tmp_path, capsys) -> None:

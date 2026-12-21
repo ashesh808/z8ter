@@ -12,10 +12,9 @@ function idToKey(id: string): string {
 
 async function run(id: string) {
   const key = idToKey(id);
-  console.debug("[z8] pageId:", id, "key:", key, "seen keys:", Object.keys(pages));
   const importer = pages[key];
   if (!importer) {
-    console.warn("[z8] missing page module:", key);
+    if (id !== "common") console.warn("[z8] missing page module:", key);
     return;
   }
   const mod = await importer();

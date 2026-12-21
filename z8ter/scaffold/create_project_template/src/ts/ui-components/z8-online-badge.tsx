@@ -1,11 +1,24 @@
-import { customElement, noShadowDOM } from "solid-element";
-import { createSignal, onCleanup, onMount } from "solid-js";
+import { customElement, noShadowDOM } from "@solidjs/element";
+import { createSignal, onSettled } from "solid-js";
 
 customElement("z8-online-badge", {}, () => {
   noShadowDOM();
-  const [online, setOnline] = createSignal(typeof navigator !== "undefined" ? navigator.onLine : true);
-  const up = () => setOnline(true), down = () => setOnline(false);
-  onMount(() => { window.addEventListener("online", up); window.addEventListener("offline", down); });
-  onCleanup(() => { window.removeEventListener("online", up); window.removeEventListener("offline", down); });
-  return <span class={"badge " + (online() ? "badge-success" : "badge-error")}>{online() ? "Online" : "Offline"}</span>;
+  const [online, setOnline] = createSignal(navigator.onLine);
+
+  onSettled(() => {
+    const up = () => setOnline(true);
+    const down = () => setOnline(false);
+    window.addEventListener("online", up);
+    window.addEventListener("offline", down);
+    return () => {
+      window.removeEventListener("online", up);
+      window.removeEventListener("offline", down);
+    };
+  });
+
+  return (
+    <span class={online() ? "badge badge-success" : "badge badge-error"}>
+      {online() ? "Online" : "Offline"}
+    </span>
+  );
 });

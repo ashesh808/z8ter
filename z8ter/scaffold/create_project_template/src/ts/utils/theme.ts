@@ -12,5 +12,5 @@ export function getInitialTheme(): Theme {
     if (t === "cooperate" || t === "night") return t;
   } catch {}
   const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-  return prefersDark ? "cooperate" : "night";
+  return prefersDark ? "night" : "cooperate";
 }
