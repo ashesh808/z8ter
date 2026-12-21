@@ -1,15 +1,16 @@
 {
+  "type": "module",
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.3",
-    "@types/node": "^24.13.3",
+    "@types/node": "^26.4.1",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
-    "@vitejs/plugin-react": "^4.7.0",
-    "concurrently": "^8.2.2",
+    "@vitejs/plugin-react": "^6.1.1",
+    "concurrently": "^10.0.5",
     "daisyui": "^5.7.28",
     "tailwindcss": "^4.3.3",
-    "typescript": "^5.9.3",
-    "vite": "^7.3.6"
+    "typescript": "^7.0.2",
+    "vite": "^8.2.2"
   },
   "scripts": {
     "dev:css": "npx @tailwindcss/cli -i src/css/app.css -o static/css/output.css -w",
@@ -27,6 +28,6 @@
     "react-dom": "^18.3.1"
   },
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": ">=22.12.0"
   }
 }

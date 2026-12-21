@@ -11,13 +11,13 @@ export default defineConfig({
     assetsDir: "assets",
     sourcemap: true,
     manifest: true,
-    rollupOptions: {
-      input: path.resolve(__dirname, "src/ts/app.ts"),
+    rolldownOptions: {
+      input: path.resolve(import.meta.dirname, "src/ts/app.ts"),
     },
   },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "src/ts")
+      "@": path.resolve(import.meta.dirname, "src/ts")
     },
   },
 });

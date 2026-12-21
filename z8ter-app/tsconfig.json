@@ -4,9 +4,8 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["src/ts/*"]
+      "@/*": ["./src/ts/*"]
     },
     "types": ["vite/client"],
     "strict": true,
