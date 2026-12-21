@@ -45,13 +45,14 @@ pip install -r requirements.txt
 ### 3) Node setup
 
 ```bash
-npm install
+npm ci
+npm run build
 ```
 
 ### 4) Run everything (server + CSS + TS)
 
 ```bash
-npm run dev
+uv run npm run dev
 ```
 
 Open your browser to:
@@ -167,7 +168,7 @@ Deploy behind Nginx/Caddy/Traefik as you normally would for an ASGI app.
 
 * **Add new API**
   Create another API class in `api/…` similar to `Hello` and rely on Z8ter’s route builder (already integrated in the framework).
-The starter uses Solid custom elements for optional interactivity. Database and
+The starter uses Solid 2 custom elements for optional interactivity. Database and
 authentication setup are optional. Frontend watchers rebuild assets; reload your
 browser to see the changes.
 

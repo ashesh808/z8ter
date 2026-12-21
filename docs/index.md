@@ -1,10 +1,10 @@
 # Z8ter Documentation
 
-**Z8ter** is an async Python web framework built on [Starlette](https://www.starlette.io/). Render pages with Jinja, organize views and APIs by file, and add interactive components where you need them.
+**Z8ter** is an async Python web framework built on [Starlette](https://starlette.dev/). Render pages with Jinja, organize views and APIs by file, and add interactive components where you need them.
 
-These guides target [Z8ter 0.3.1 on PyPI](https://pypi.org/project/z8ter/0.3.1/), the latest public alpha. Sections marked **Unreleased** describe changes on [main](https://github.com/ashesh808/z8ter/tree/main). The quickstart installs the published package.
+These guides cover [Z8ter 0.3.2 on PyPI](https://pypi.org/project/z8ter/0.3.2/), a public alpha. If you already have an app, review the [upgrade steps](getting-started.md#updating-an-existing-project).
 
-The starter pairs Python with **Solid, TypeScript, Vite, Tailwind CSS, and DaisyUI**. The [Z8ter website](https://z8ter.dev/docs/website) uses Z8ter views and Jinja templates to serve the landing page and these Markdown guides.
+The starter pairs Python with **Solid 2, TypeScript 7, Vite 8, Tailwind CSS, and DaisyUI**. The [Z8ter website](https://z8ter.dev/docs/website) uses Z8ter views and Jinja templates to serve the landing page and these Markdown guides.
 
 ## Features
 
@@ -25,10 +25,10 @@ The starter pairs Python with **Solid, TypeScript, Vite, Tailwind CSS, and Daisy
 With Python 3.10+, Node.js 22.12+, npm, and uv installed:
 
 ```bash
-uvx --from z8ter==0.3.1 z8 new myapp
+uvx --from z8ter==0.3.2 z8 new myapp
 cd myapp
 uv sync
-npm update
+npm ci
 npm run build
 uv run npm run dev
 ```
@@ -60,7 +60,7 @@ app = app_builder.build(
 asgi_app = app.starlette_app
 ```
 
-The 0.3.1 starter defaults to debug mode when imported directly. Set `Z8TER_DEBUG=false` in your production environment. See [Configuration](configuration.md) for CLI and ASGI defaults. Add sessions, authentication, CSRF protection, or rate limiting through the relevant builder methods when your app needs them.
+When imported directly, the starter defaults to debug off. See [Configuration](configuration.md) for CLI and ASGI defaults. Add sessions, authentication, CSRF protection or rate limiting through the relevant builder methods when your app needs them.
 
 ## Documentation
 

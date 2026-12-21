@@ -1,6 +1,6 @@
 # Z8ter Starter
 
-A minimal Z8ter app scaffold with SSR views, decorator-based APIs, Vite,
+A Z8ter 0.3.2 app scaffold with SSR views, decorator-based APIs, Vite,
 Tailwind, and TypeScript already wired together.
 
 ## Quickstart
@@ -9,7 +9,7 @@ Use Python 3.10+, Node.js 22.12+ and npm for the frontend toolchain.
 
 ```bash
 uv sync
-npm install
+npm ci
 npm run build
 uv run npm run dev
 ```
@@ -22,7 +22,7 @@ If you prefer `pip`:
 python3 -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-npm install
+npm ci
 npm run build
 npm run dev
 ```
@@ -73,9 +73,10 @@ for continuous checks while developing.
 - Views live under `endpoints/views/` and map to routes automatically.
 - APIs live under `endpoints/api/` and mount under `/api/<name>`.
 
-The starter uses Solid custom elements for optional interactivity. Database and
+The starter uses Solid 2 custom elements for optional interactivity. Database and
 authentication setup are optional. Frontend watchers rebuild assets; reload your
 browser to see the changes.
 
-For direct Uvicorn deployment, set `Z8TER_DEBUG=false` in the process environment
-before importing the app. The `z8 run prod` command selects that default for you.
+Direct ASGI imports and `z8 run prod` default to debug off. Use `z8 run dev`
+for development. See [Interactive Islands](https://z8ter.dev/docs/react-components)
+for the Solid 2 component API and migration steps.

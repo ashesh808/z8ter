@@ -1,8 +1,8 @@
 # Z8ter
 
-**Z8ter** is an async Python web framework built on [Starlette](https://www.starlette.io/). Serve Jinja pages and JSON APIs from the same app, then add interactive components where you need them.
+**Z8ter** is an async Python web framework built on [Starlette](https://starlette.dev/). Serve Jinja pages and JSON APIs from the same app, then add interactive components where you need them.
 
-[Get started](https://z8ter.dev/docs/getting-started) · [Documentation](https://z8ter.dev/docs) · [Changelog](CHANGELOG.md)
+[Get started](https://z8ter.dev/docs/getting-started) · [Documentation](https://z8ter.dev/docs) · [Changelog](https://github.com/ashesh808/z8ter/blob/main/CHANGELOG.md)
 
 The [website](https://z8ter.dev/docs/website) uses Z8ter views, Jinja templates and Markdown.
 
@@ -15,7 +15,7 @@ The [website](https://z8ter.dev/docs/website) uses Z8ter views, Jinja templates 
 ## Features
 
 - **File-based Routing** — Views under `endpoints/views/` map to routes automatically
-- **SSR + Islands** — Server-side rendering by default, with optional custom-element islands; the generated starter uses Solid
+- **SSR + Islands** — Server-side rendering by default, with optional custom-element islands; the generated starter uses Solid 2
 - **Decorator-driven APIs** — Define REST APIs using decorators; auto-mounted under `/api/<name>`
 - **Pluggable Auth** — Session middleware, Argon2 password hashing, and route guards like `@login_required`
 - **SQLite Database** — Built-in SQLite persistence with session and user repositories
@@ -24,37 +24,33 @@ The [website](https://z8ter.dev/docs/website) uses Z8ter views, Jinja templates 
 - **Transactional Email** — Pluggable providers (console, SMTP) with async sending and Jinja templates
 - **Background Tasks** — In-process asyncio task manager with interval scheduling and session cleanup
 - **Testing Utilities** — In-memory repos and an email outbox for fast, dependency-free app tests
-- **Docker Ready** — Multi-stage Dockerfile and Compose configuration included
+- **Docker** — The starter includes a multi-stage Dockerfile and Compose configuration
 - **Health Checks** — Built-in `/health` endpoint for container orchestration
 - **Composable Builder** — `AppBuilder` wires config, templating, Vite, sessions, and auth in order
 - **CLI Tooling** — Scaffold projects, pages, APIs, and manage databases with `z8` commands
-- **Frontend tooling** — Solid, TypeScript, Vite, Tailwind CSS 4 and DaisyUI 5 in the generated starter
+- **Frontend tooling** — Solid 2, TypeScript 7, Vite 8, Tailwind CSS 4 and DaisyUI 5 in the generated starter
 
 ---
 
-## Current Release
+## What's new in [Z8ter 0.3.2](https://pypi.org/project/z8ter/0.3.2/)
 
-[0.3.1](https://pypi.org/project/z8ter/0.3.1/) is the latest release on PyPI. It preserves form fields and uploads after CSRF checks and requires `starlette>=1.6,<2`. Review your Starlette dependency pins when upgrading from 0.3.0.
-
-### Unreleased changes on main
-
-- [Routes](docs/project-structure.md) prioritize specific paths. [API handlers](docs/api-endpoints.md) honor explicit `HEAD` methods and preserve `Allow` and other HTTP exception headers.
-- [Views](docs/views.md) support `status_code` and `headers`. Jinja now autoescapes `.jinja`, `.jinja2` and `.j2` files. On 0.3.1, escape untrusted text explicitly in those templates.
-- Each app uses its own [Jinja environment, page content and Vite manifest](docs/configuration.md). [Background tasks](docs/background-tasks.md) handle startup cancellation and track unfinished work through shutdown.
-- The starter uses Vite 8 and TypeScript 7 and defaults to debug off on direct ASGI imports. [Review the changes](CHANGELOG.md) before migrating an existing project.
+- [Route discovery](https://z8ter.dev/docs/project-structure) prioritizes specific paths and skips imported classes. [API handlers](https://z8ter.dev/docs/api-endpoints) honor explicit `HEAD` methods and preserve `Allow` and other HTTP exception headers.
+- [Views](https://z8ter.dev/docs/views) accept `status_code` and `headers`. Jinja now escapes values in `.jinja`, `.jinja2` and `.j2` templates by default.
+- Each app uses its own [Jinja environment, page content and Vite manifest](https://z8ter.dev/docs/configuration). [Background tasks](https://z8ter.dev/docs/background-tasks) handle cancelled startup and keep track of unfinished work during shutdown.
+- The starter uses [Solid 2 custom elements](https://z8ter.dev/docs/react-components), Vite 8 and TypeScript 7. Direct ASGI imports default to debug off. Follow the [upgrade guide](https://z8ter.dev/docs/getting-started#updating-an-existing-project) for existing projects.
 
 ## Quickstart
 
-Use Python 3.10+, Node.js 22.12+, npm and [uv](https://docs.astral.sh/uv/getting-started/installation/). Pin the CLI to get the 0.3.1 starter even if you have an older tool installed.
+Use Python 3.10+, Node.js 22.12+, npm and [uv](https://docs.astral.sh/uv/getting-started/installation/). The version pin selects the 0.3.2 starter even if you have an older CLI installed.
 
 ```bash
 # Scaffold a new app without installing anything globally
-uvx --from z8ter==0.3.1 z8 new myapp
+uvx --from z8ter==0.3.2 z8 new myapp
 cd myapp
 
 # Install dependencies
 uv sync              # Install Python dependencies
-npm update           # Refresh compatible frontend dependencies in this new app
+npm ci               # Install frontend dependencies from package-lock.json
 
 # Build assets, then start frontend watchers and the Python server
 npm run build
@@ -68,11 +64,11 @@ uv run npm run dev
 # Create and activate an environment before installing the CLI
 python3 -m venv .z8ter-env
 source .z8ter-env/bin/activate  # Windows: .z8ter-env\Scripts\Activate.ps1
-python -m pip install z8ter==0.3.1
+python -m pip install z8ter==0.3.2
 z8 new myapp
 cd myapp
 python -m pip install -r requirements.txt
-npm update
+npm ci
 npm run build
 npm run dev
 ```
@@ -80,7 +76,7 @@ npm run dev
 
 Visit [http://127.0.0.1:8000](http://127.0.0.1:8000). The starter runs without a database. Refresh the browser after the frontend watchers rebuild assets.
 
-For a new 0.3.1 project, `npm update` refreshes the bundled lockfile within the declared dependency ranges. Review and commit the updated lockfile, then use `npm ci` on subsequent installs.
+Open [the health endpoint](http://127.0.0.1:8000/health) to check the running framework version.
 
 ---
 
@@ -88,19 +84,19 @@ For a new 0.3.1 project, `npm update` refreshes the bundled lockfile within the 
 
 ```bash
 # One-off CLI usage
-uvx --from z8ter==0.3.1 z8 --help
+uvx --from z8ter==0.3.2 z8 --help
 
 # Persistent CLI install
-uv tool install z8ter
+uv tool install z8ter==0.3.2
 
 # Or inside an existing project environment
-uv add z8ter
+uv add "z8ter==0.3.2"
 
 # Or using pip
-pip install z8ter
+python -m pip install z8ter==0.3.2
 
 # For development
-pip install "z8ter[dev]"
+python -m pip install "z8ter[dev]==0.3.2"
 ```
 
 ---
@@ -110,7 +106,7 @@ pip install "z8ter[dev]"
 ```
 myapp/
 ├── main.py                 # Application entry point
-├── .env                    # Environment configuration
+├── .env                    # Optional, create locally if needed
 ├── Dockerfile              # Production container
 ├── docker-compose.yml      # Local development setup
 ├── data/                   # Optional application data directory
@@ -156,7 +152,7 @@ app = builder.build(debug=DEBUG)
 asgi_app = app.starlette_app  # For uvicorn
 ```
 
-The 0.3.1 starter uses `true` on direct import. Set `Z8TER_DEBUG=false` in deployment or use the default above. `z8 run dev` enables debug mode unless you provide an explicit environment value.
+The 0.3.2 starter defaults to debug off on direct ASGI imports. `z8 run dev` enables debug mode unless you set `Z8TER_DEBUG`. When upgrading an older starter, check the default in your own `main.py`.
 
 ### With Authentication and Database
 
@@ -216,7 +212,11 @@ db = init_database(url=f"sqlite:///{db_path.as_posix()}")
 
 ### Using Repositories
 
+Set `APP_SESSION_KEY` in the process environment before running this example against a fresh database.
+
 ```python
+import os
+import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from z8ter.database import SQLiteUserRepo, SQLiteSessionRepo, init_database
@@ -234,9 +234,9 @@ user = user_repo.create_user(
 )
 
 # Session operations
-session_repo = SQLiteSessionRepo(db, secret_key="your-secret-key")
+session_repo = SQLiteSessionRepo(db, secret_key=os.environ["APP_SESSION_KEY"])
 session_repo.insert(
-    sid_plain="session-id",
+    sid_plain=secrets.token_urlsafe(32),
     user_id=user["id"],
     expires_at=datetime.now(timezone.utc) + timedelta(days=7),
     remember=True,
@@ -345,7 +345,7 @@ token = tokens.generate_email_verification_token(user_id, email)
 data = tokens.verify_email_verification_token(token)  # {"uid", "email"} or None
 ```
 
-See [docs/security.md](docs/security.md) for the full security guide,
+See [docs/security.md](https://z8ter.dev/docs/security) for the full security guide,
 including `.env` handling and dependency auditing with `pip-audit`.
 
 ---
@@ -378,7 +378,7 @@ await email.send_template(
 
 The `console` provider logs messages during development; configure SMTP for
 production via `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`.
-See [docs/email.md](docs/email.md).
+See [docs/email.md](https://z8ter.dev/docs/email).
 
 ---
 
@@ -407,7 +407,7 @@ background work without delaying the response:
 request.app.state.task_manager.spawn(send_welcome_email, user["email"])
 ```
 
-See [docs/background-tasks.md](docs/background-tasks.md).
+See [docs/background-tasks.md](https://z8ter.dev/docs/background-tasks).
 
 ---
 
@@ -429,7 +429,7 @@ def test_login_flow():
 ```
 
 Capture outbound email with `InMemoryEmailProvider` and assert on its
-`outbox`. See [docs/testing.md](docs/testing.md).
+`outbox`. See [docs/testing.md](https://z8ter.dev/docs/testing).
 
 ---
 
@@ -509,14 +509,13 @@ docker run -p 8000:8000 -e Z8TER_DEBUG=false myapp
 The bundled Compose file is a development example that mounts the host source
 over the image's assets. Build assets on the host before using it. Its optional
 `dev` profile needs additional frontend/Python setup; use the documented local
-watchers or the Docker image commands above instead. Container execution was
-not verified as part of the 0.3.1 update.
+watchers or the Docker image commands above.
 
 ### Environment Variables
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `Z8TER_DEBUG` | Enable debug mode | [Depends on the entry point](docs/configuration.md) |
+| `Z8TER_DEBUG` | Enable debug mode | [Depends on the entry point](https://z8ter.dev/docs/configuration) |
 | `DATABASE_URL` | SQLite URL; pass a configured absolute path for project data | `sqlite:///data/app.db` (resolves to `/data/app.db`) |
 | `APP_SESSION_KEY` | Secret key for sessions (32+ chars) | Required when enabling session/auth features |
 | `VITE_DEV_SERVER` | Vite dev server URL (dev only) | - |
@@ -528,10 +527,10 @@ not verified as part of the 0.3.1 update.
 
 ### Health Check
 
-With `use_health_check()`, `/health` reports the installed framework version. It does not probe external services. A 0.3.1 installation returns the following JSON.
+With `use_health_check()`, `/health` reports the installed framework version. It does not probe external services. A 0.3.2 installation returns the following JSON.
 
 ```json
-{"status": "healthy", "version": "0.3.1"}
+{"status": "healthy", "version": "0.3.2"}
 ```
 
 ---
@@ -577,10 +576,10 @@ With `use_health_check()`, `/health` reports the installed framework version. It
 
 | Method | Description |
 |--------|-------------|
-| `use_config(env_file)` | Load environment configuration |
+| `use_config(envfile)` | Load environment configuration |
 | `use_templating()` | Initialize Jinja2 templates |
 | `use_vite()` | Enable Vite asset integration |
-| `use_auth_repos(session_repo, user_repo)` | Register auth repositories |
+| `use_auth_repos(session_repo=..., user_repo=...)` | Register auth repositories |
 | `use_authentication()` | Enable auth session middleware |
 | `use_app_sessions()` | Enable application sessions |
 | `use_csrf()` | Enable CSRF protection |
@@ -603,4 +602,4 @@ With `use_health_check()`, `/health` reports the installed framework version. It
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT License — see [LICENSE](https://github.com/ashesh808/z8ter/blob/main/LICENSE) for details.

@@ -2,9 +2,9 @@
 
 Z8ter exposes a callable configuration service backed by Starlette Config. Builder methods queue setup; services become available after `builder.build()`.
 
-## Upgrading to 0.3.1
+## Upgrading to 0.3.2
 
-Z8ter 0.3.1 requires `starlette>=1.6,<2.0`; 0.3.0 used a pre-1.0 Starlette range. Upgrade Z8ter and resolve its dependencies together rather than retaining an old Starlette pin. Form-token CSRF requests now preserve the body for handlers and enforce an 8 MiB default buffer limit; configure `max_form_body_size` or use a header token for larger streaming uploads.
+The new starter disables debug mode by default on direct ASGI imports. Existing apps keep the defaults in their own `main.py`. Check [debug defaults](#debug-defaults) and [template escaping](views.md#escaping-template-values), then follow the [upgrade steps](getting-started.md#updating-an-existing-project).
 
 ## Load and read configuration
 
@@ -27,7 +27,7 @@ Inside a handler, use `request.app.state.services["config"]`. For ordinary keys,
 
 The special `BASE_DIR` key uses a process environment override or Z8ter's resolved app directory. Set the actual project root with `z8ter.set_app_dir(...)` or `Z8TER_APP_DIR`; changing the config value alone does not relocate project files.
 
-### Multiple apps and services on main (unreleased)
+### Multiple apps and services
 
 Call `z8ter.set_app_dir(project_dir)` before building each app. With `use_templating()`, each build creates its own Jinja environment. `View.render()` uses the serving app's templates, URL helpers and `content/` directory. Apply custom filters to `app.state.services["templates"].env` after building the app and before rendering a template.
 
@@ -90,7 +90,7 @@ These are separate from the callable config service:
 
 - `Z8TER_APP_DIR`: fallback project root when `set_app_dir()` has not been called.
 - `Z8TER_DEBUG` enables debug mode when set to `true`. An explicit `build(debug=...)` argument wins. See the defaults below.
-- `Z8TER_APP_FACTORY`: optional override for the CLI ASGI factory import path. In 0.3.1 the default loader reuses `main.asgi_app`, then `main.app`, and falls back to `main.app_builder.build()` only if neither built callable is present.
+- `Z8TER_APP_FACTORY`: optional override for the CLI ASGI factory import path. The default loader reuses `main.asgi_app`, then `main.app`, and falls back to `main.app_builder.build()` only if neither built callable is present.
 - `DATABASE_URL`: read by `Database()` and database CLI commands when no explicit URL is supplied.
 - `VITE_DEV_SERVER`: optional Vite asset server URL, read when `z8ter.vite` is imported.
 - `VITE_ALWAYS_RELOAD_MANIFEST`: `true` disables manifest caching, also read at import.
@@ -104,10 +104,9 @@ These are separate from the callable config service:
 | `AppBuilder.build()` with no `debug` argument | Off |
 | `z8 run prod` or `z8 run` | Off |
 | `z8 run dev`, `LAN` or `WAN` | On |
-| Direct ASGI import of the 0.3.1 starter | On |
-| Direct ASGI import of the unreleased starter on `main` | Off |
+| Direct ASGI import of the 0.3.2 starter | Off |
 
-The CLI sets its default before importing `main.py`. Uvicorn imports that file directly, so check the default in your project's `main.py`. Set `Z8TER_DEBUG=false` in the deployment environment for existing projects.
+The CLI sets its default before importing `main.py`. Direct Uvicorn startup uses the default in that file. The 0.3.1 starter enabled debug on direct import, so check older projects and set `Z8TER_DEBUG=false` in the deployment environment.
 
 ## SQLite and other databases
 

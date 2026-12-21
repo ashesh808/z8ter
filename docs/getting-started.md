@@ -1,6 +1,6 @@
 # Getting Started
 
-Create a Z8ter app, build its browser assets, and run the server and asset watchers together. These instructions use [0.3.1 from PyPI](https://pypi.org/project/z8ter/0.3.1/). Its starter uses Python and Jinja for pages, with Solid and TypeScript for interactive components.
+Create an app with [Z8ter 0.3.2 from PyPI](https://pypi.org/project/z8ter/0.3.2/), build its browser assets, then start the server and asset watchers. The starter uses Python and Jinja for pages, with Solid 2 and TypeScript for interactive components.
 
 ## Prerequisites
 
@@ -14,12 +14,12 @@ Run these commands in order, starting in the directory where you want to create 
 
 ```bash
 # 1. Create your app
-uvx --from z8ter==0.3.1 z8 new myapp
+uvx --from z8ter==0.3.2 z8 new myapp
 
 # 2. Install the Python and frontend dependencies
 cd myapp
 uv sync
-npm update
+npm ci
 
 # 3. Build the CSS, JavaScript, and Vite manifest
 npm run build
@@ -30,7 +30,7 @@ uv run npm run dev
 
 `uvx` runs the pinned CLI even if you have an older tool installed. `uv sync` creates the project's Python environment from `pyproject.toml`. Running npm through `uv run` makes the project's `z8` command available to the server process.
 
-For a new 0.3.1 project, `npm update` refreshes the bundled lockfile within the version ranges in `package.json`. Run `npm audit` and `npm run typecheck`, review the changes, then commit `package-lock.json`. Use `npm ci` for repeat installs.
+`npm ci` installs the exact versions in the starter’s `package-lock.json`. Keep this lockfile in version control so that teammates and CI build with the same dependencies.
 
 Keep the terminal open. Once the server and asset watchers are ready, open [http://127.0.0.1:8000](http://127.0.0.1:8000). The starter also includes an [about page](http://127.0.0.1:8000/about) and a [hello API](http://127.0.0.1:8000/api/hello/).
 
@@ -42,13 +42,13 @@ Create a virtual environment beside the new project and keep it active throughou
 # 1. Create an environment, install the CLI, and scaffold the app
 python3 -m venv .z8ter-env
 source .z8ter-env/bin/activate
-python -m pip install z8ter==0.3.1
+python -m pip install z8ter==0.3.2
 z8 new myapp
 
 # 2. Install the project dependencies in the active environment
 cd myapp
 python -m pip install -r requirements.txt
-npm update
+npm ci
 
 # 3. Build the browser assets
 npm run build
@@ -63,25 +63,30 @@ When returning to a pip project in a new terminal, activate that environment aga
 
 ## Updating an Existing Project
 
-Z8ter 0.3.1 requires Starlette 1.6 or newer within the 1.x series (`>=1.6,<2`). If an older project's requirements pin Starlette 0.x, remove that stale pin and let Z8ter select its supported dependency range. Review any direct Starlette usage in your own application when upgrading.
+Z8ter 0.3.2 requires Starlette 1.6 or newer in the 1.x series (`>=1.6,<2`). If you are upgrading from 0.3.0, remove any Starlette 0.x pin and check your direct uses of Starlette.
 
-For a uv project, update the locked Z8ter dependency:
-
-```bash
-uv sync --upgrade-package z8ter
-```
-
-For pip, update the dependencies in your active environment:
+For a uv project, update the dependency and lockfile together.
 
 ```bash
-python -m pip install --upgrade -r requirements.txt
+uv add "z8ter==0.3.2"
+uv run python -c "import z8ter; print(z8ter.__version__)"
 ```
 
-Updating the Python package leaves your project's scaffold files in place. Review frontend dependencies and scripts separately, then rebuild assets and run your app's checks.
+For pip, set the Z8ter requirement in `requirements.txt` to `z8ter==0.3.2`, then run these commands in the active environment.
 
-### Unreleased changes on main
+```bash
+python -m pip install -r requirements.txt
+python -c "import z8ter; print(z8ter.__version__)"
+```
 
-The [starter on main](https://github.com/ashesh808/z8ter/tree/main/z8ter/scaffold/create_project_template) moves from Vite 7 and TypeScript 5 to Vite 8 and TypeScript 7. It requires Node.js 22.12+. See [Interactive Islands](react-components.md) for the configuration changes. Review [template escaping](views.md) before upgrading an existing app.
+### Changes to check when upgrading from 0.3.1
+
+Updating the package leaves your application's files in place. Compare your project with a fresh 0.3.2 starter before adopting the new defaults.
+
+- **Debug mode.** Direct ASGI imports now default to debug off in newly generated apps. Check your `main.py` and set `Z8TER_DEBUG=false` in deployment.
+- **Templates.** Jinja now autoescapes `.jinja`, `.jinja2` and `.j2` templates. Pass ordinary strings to the template and review any pre-escaped values. Register custom filters on the [built app’s Jinja environment](configuration.md#multiple-apps-and-services).
+- **Routes.** The builder skips imported endpoint classes and prioritizes specific paths. Review [route order](project-structure.md#route-order) if your project uses overlapping routes.
+- **Frontend.** The starter uses Node.js 22.12+, Solid 2, Vite 8 and TypeScript 7. Review [Interactive Islands](react-components.md) before changing the frontend. Update the configuration and dependency files together, then run `npm ci`, `npm run typecheck` and `npm run build`.
 
 ## What the Development Command Runs
 
@@ -169,8 +174,8 @@ class Products(View):
 {% block content %}
 <section class="card bg-base-200">
     <div class="card-body">
-        <h1 class="text-4xl font-bold">{{ page_content.title | e }}</h1>
-        <p class="mt-4">{{ page_content.description | e }}</p>
+        <h1 class="text-4xl font-bold">{{ page_content.title }}</h1>
+        <p class="mt-4">{{ page_content.description }}</p>
     </div>
 </section>
 {% endblock %}
@@ -183,7 +188,7 @@ title: Our Products
 description: Explore what we are building.
 ```
 
-The `e` filter escapes text for HTML. The 0.3.1 starter's `.jinja` files need this explicitly for untrusted text. See [Views & Pages](views.md) for details.
+Z8ter 0.3.2 automatically escapes ordinary strings in `.jinja` templates. See [Views & Pages](views.md#escaping-template-values) for details.
 
 With the development watchers running, open [http://127.0.0.1:8000/products](http://127.0.0.1:8000/products) after the new assets finish building.
 
@@ -244,7 +249,7 @@ These handlers return demonstration data; the POST handler does not persist a us
 
 ## Understanding the Entry Point
 
-The generated `main.py` exposes the configured `app` and its underlying Starlette application, `asgi_app`. The CLI reuses that configuration. The following example changes the 0.3.1 starter's default to keep debug mode off on direct import.
+The generated `main.py` exposes the Z8ter `app` and its underlying Starlette application, `asgi_app`. The CLI reuses this configuration. The starter defaults to debug off when an ASGI server imports it directly.
 
 ```python
 import os
@@ -265,7 +270,7 @@ app = app_builder.build(
 asgi_app = app.starlette_app
 ```
 
-`z8 run dev` sets `Z8TER_DEBUG=true` unless you supplied a value. The unreleased starter on `main` already uses the direct-import default shown above. [Configuration](configuration.md) explains how to override it.
+`z8 run dev` sets `Z8TER_DEBUG=true` unless you supply a value. [Configuration](configuration.md#debug-defaults) lists the defaults for each entry point.
 
 Enable authentication, sessions, CSRF protection, and rate limiting explicitly when your application needs them.
 

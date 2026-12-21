@@ -1,75 +1,77 @@
 # Interactive Islands
 
-Z8ter renders HTML with Jinja and lets you add focused client-side components. The generated starter uses **Solid custom elements** through `solid-element`, not React. This page keeps its existing URL for older links.
-
-The server-rendered content can be displayed before components initialize. Interactive controls still require JavaScript; fallback content and accessibility are the application's responsibility.
+Z8ter 0.3.2 renders pages with Jinja and uses **Solid 2** for interactive custom elements. You can add a button or a live clock to one part of a page while keeping the rest in HTML. The page remains readable before JavaScript loads. Provide a fallback for essential interactions.
 
 ## How page modules load
 
-The generated base template includes:
+The starter's `templates/base.jinja` sets the page ID on the body and loads a single entry point. Here is a shortened version.
 
 ```jinja
-<body data-page="{{ page_id }}">
+<body data-page="{{ page_id|default('default') }}">
   {% block content %}{% endblock %}
   {{ vite_script_tag("src/ts/app.ts") }}
 </body>
 ```
 
-The starter's `src/ts/app.ts` reads `document.body.dataset.page`, then uses Vite's dynamic import map to load `src/ts/pages/PAGE.ts`. Dots become directories: `app.dashboard` selects `pages/app/dashboard.ts`.
+On `DOMContentLoaded`, `src/ts/app.ts` runs the optional `src/ts/pages/common.ts` module first. It then reads `document.body.dataset.page` and uses Vite's dynamic import map to find the page module. Dots become directories, so `app.dashboard` selects `src/ts/pages/app/dashboard.ts`.
 
-The loader attempts `pages/common.ts` first and then the page-specific module. A missing module is skipped with a console warning. If a module exports a default initializer, it receives `{ pageId, id, body }`; in the current loader, `id` equals the module's page ID, without a `page-` prefix.
+An import is enough to register a custom element. If the module also exports a default initializer, it receives `{ pageId, id, body }`. Both IDs equal the module's ID, such as `common` or `hello`. The loader skips a missing common module silently and warns if the page-specific module is missing.
 
 ## Create a Solid custom element
 
-The starter already includes `solid-js`, `solid-element`, and the Solid Vite plugin. Add this illustrative component:
+Start from a [0.3.2 project](getting-started.md). From its root, generate a page for the counter.
+
+```bash
+uv run z8 create_page hello
+```
+
+The starter already includes Solid and its Vite plugin. Create `src/ts/ui-components/demo-counter.tsx`.
 
 ```tsx
 // src/ts/ui-components/demo-counter.tsx
-import { customElement, noShadowDOM } from "solid-element";
+import { customElement, noShadowDOM } from "@solidjs/element";
 import { createSignal } from "solid-js";
 
 customElement("demo-counter", {}, () => {
   noShadowDOM();
   const [count, setCount] = createSignal(0);
   return (
-    <button type="button" onClick={() => setCount((value) => value + 1)}>
+    <button type="button" class="btn" onClick={() => setCount((value) => value + 1)}>
       Clicks: {count()}
     </button>
   );
 });
 ```
 
-Import it in the page that needs it:
+Replace the generated `src/ts/pages/hello.ts` with this import.
 
 ```typescript
 // src/ts/pages/hello.ts
 import "@/ui-components/demo-counter";
-
-export default function init(): void {}
 ```
 
-Then use the tag in the matching Jinja template:
+Use the custom element in the matching template.
 
 ```jinja
 {# templates/pages/hello.jinja #}
 {% extends "base.jinja" %}
 {% block content %}
-  <h1>{{ title }}</h1>
+  <h1>{{ page_content.headings.heading }}</h1>
   <demo-counter></demo-counter>
 {% endblock %}
 ```
 
-The Python view should live in `endpoints/views/hello.py` so its `page_id` is `hello`. The component module registers the custom element when imported. This is client-side mounting inside a server-rendered page, not automatic hydration of a server-rendered Solid or React tree.
+The generated `endpoints/views/hello.py` sets the page ID through its module name. [Build and start the project](#build-and-development), open `/hello`, and click the button. The heading comes from `content/hello.yaml`. Solid mounts the button in the browser and updates the count without a server request.
 
-`noShadowDOM()` lets the element use the page's existing styles. If you choose shadow DOM, provide styles inside that shadow root. Use a hyphen in custom-element names.
+Use a hyphen in custom element names. Calling `noShadowDOM()` lets the button inherit the page's styles. If you use a shadow root, provide styles inside it.
 
 ## Attributes and server data
 
-`solid-element` can declare default props that map to element attributes:
+Declare a default prop to accept an HTML attribute.
 
 ```tsx
 // src/ts/ui-components/demo-greeting.tsx
-import { customElement, noShadowDOM } from "solid-element";
+import { customElement, noShadowDOM } from "@solidjs/element";
 
 customElement("demo-greeting", { name: "World" }, (props) => {
   noShadowDOM();
@@ -77,15 +79,17 @@ customElement("demo-greeting", { name: "World" }, (props) => {
 });
 ```
 
+Add `import "@/ui-components/demo-greeting";` to `src/ts/pages/hello.ts`. Set `display_name: Ada` in `content/hello.yaml` alongside `headings`. Inside the template's content block, add the tag.
+
 ```jinja
-<demo-greeting name="{{ display_name | e }}"></demo-greeting>
+<demo-greeting name="{{ page_content.display_name }}"></demo-greeting>
 ```
 
-The `e` filter escapes the value in the quoted HTML attribute. Use it explicitly in 0.3.1 `.jinja` templates. See [Views & Pages](views.md) for the autoescaping change on `main`. For complex values, serialize deliberately and parse on the client. Avoid inserting untrusted HTML with `innerHTML` or bypassing escaping with `safe`.
+Z8ter 0.3.2 [autoescapes template values](views.md#escaping-template-values) in `.jinja`, `.jinja2` and `.j2` files. Keep the attribute quoted and pass ordinary strings. Avoid `safe` and `innerHTML` for untrusted content.
 
 ## Page-specific behavior
 
-A page module can also contain ordinary TypeScript without any component framework:
+A page module can also contain ordinary TypeScript. For example, add a button with `data-show-details` and a section with `data-details` to the about page.
 
 ```typescript
 // src/ts/pages/about.ts
@@ -98,42 +102,69 @@ export default function init({ body }: { body: HTMLElement }): void {
 }
 ```
 
-The loader runs after `DOMContentLoaded`. Put shared imports in `pages/common.ts` when you want them on every page rather than importing every component globally.
+Put shared imports in `pages/common.ts` when you want them on every page.
+
+### Timers and cleanup
+
+For work that should start once the component settles, use Solid 2's `onSettled`. Return a function that stops the timer or removes the listener when the component is disposed. This example follows the starter's `z8-clock`.
+
+```tsx
+// src/ts/ui-components/demo-clock.tsx
+import { customElement, noShadowDOM } from "@solidjs/element";
+import { createSignal, onSettled } from "solid-js";
+
+customElement("demo-clock", {}, () => {
+  noShadowDOM();
+  const [now, setNow] = createSignal(new Date().toLocaleTimeString());
+
+  onSettled(() => {
+    const id = window.setInterval(() => setNow(new Date().toLocaleTimeString()), 1000);
+    return () => window.clearInterval(id);
+  });
+
+  return <span>{now()}</span>;
+});
+```
+
+Import `@/ui-components/demo-clock` in the page module and place `<demo-clock></demo-clock>` in the template.
 
 ## API calls
 
-A component can call any endpoint using `fetch`; the bundled `z8-ping` component demonstrates a request to `/api/hello`. Handle loading, failures, and response validation in your UI.
+The starter's `z8-ping` component calls `/api/hello/` with `fetch`. It passes an `AbortController` signal to the request and registers `onCleanup(() => controller.abort())` in the component. Removing the element cancels a pending request. Check the response status and handle failures before displaying API results.
 
-For unsafe methods protected by CSRF, include a valid `X-CSRF-Token` header or a `csrf_token` form field. The CSRF cookie is HttpOnly; expose the token from the server's template context instead of trying to read that cookie in JavaScript. See [Security](security.md).
+For unsafe methods protected by CSRF, include a valid `X-CSRF-Token` header or a `csrf_token` form field. The CSRF cookie is HttpOnly. Expose the token from the server's template context for JavaScript to use. See [Security](security.md).
 
 ## Build and development
 
+Use Node.js 22.12 or later. From the generated project root, install the locked dependencies, check the types and build the assets.
+
 ```bash
+uv sync
 npm ci
 npm run typecheck
 npm run build
+uv run npm run dev
 ```
 
-The starter builds Tailwind to `static/css/output.css` and Vite assets to `static/js`, including `.vite/manifest.json`. Its combined watcher command is:
+Tailwind writes `static/css/output.css`. Vite writes assets under `static/js`, including `.vite/manifest.json`. The last command runs the Python server and both build watchers. Refresh the browser after a rebuild. Leave `VITE_DEV_SERVER` unset unless you run a separate Vite development server. See [CLI Reference](cli.md).
+
+### Upgrade the 0.3.1 starter to Solid 2
+
+[Upgrading Z8ter](getting-started.md#updating-an-existing-project) leaves your frontend files in place. To compare with a fresh 0.3.2 starter, run this command in the parent directory of your existing project.
 
 ```bash
-uv run -- npm run dev
+uvx --from z8ter==0.3.2 z8 new solid_reference
 ```
 
-That command runs the Python server plus CSS and JS build watchers. It is not a Vite HMR server; keep `VITE_DEV_SERVER` unset unless you configure that separate workflow. See [CLI Reference](cli.md).
-
-### Unreleased starter on main
-
-The updated toolchain requires Node.js 22.12+. When migrating from the 0.3.1 starter, update `package.json` and its lockfile together with both configuration files.
-
-- **TypeScript 7** removes `baseUrl`. In `tsconfig.json`, use `"paths": { "@/*": ["./src/ts/*"] }` for the existing imports.
-- **Vite 8** uses `build.rolldownOptions.input` for `src/ts/app.ts`. The starter sets `"type": "module"` in `package.json` and resolves paths from `import.meta.dirname` in `vite.config.ts`.
-
-The manifest key stays `src/ts/app.ts`, so existing `vite_script_tag` calls still work. Run the install, type check, and build above after updating.
+1. **Dependencies.** In `package.json`, replace `vite-plugin-solid` with `@solidjs/vite-plugin` and `solid-element` with `@solidjs/element`. Use `solid-js` 2 and `@solidjs/web` 2. Match the reference versions, including Vite 8 and TypeScript 7, and set `"type": "module"`.
+2. **Vite.** Import `solid` from `@solidjs/vite-plugin` in `vite.config.ts` and keep `plugins: [solid()]`. Move the entry point to `build.rolldownOptions.input`. The starter resolves paths from `import.meta.dirname`. The manifest key stays `src/ts/app.ts`.
+3. **TypeScript.** Set `"jsx": "preserve"` and `"jsxImportSource": "@solidjs/web"` under `compilerOptions`. Remove `baseUrl` and use `"paths": { "@/*": ["./src/ts/*"] }`.
+4. **Components.** Import `customElement` and `noShadowDOM` from `@solidjs/element`. For startup work such as the clock and online badge, migrate `onMount` to [`onSettled` with cleanup](#timers-and-cleanup). Keep `onCleanup` for resources created directly in component setup.
+5. **Lockfile.** If you adopt the starter's exact `package.json`, take its `package-lock.json` too. If you merge your own dependencies, run `npm install` once to refresh the lockfile. Commit both files together. Then run the [clean install, type check and build](#build-and-development) in your project.
 
 ## Using React instead
 
-Z8ter's Python routing and Jinja rendering do not require a particular browser framework. React integration is an application choice: configure a React-compatible Vite plugin and TypeScript settings, install the matching React packages, and register/mount your component wrappers. The generated Solid setup cannot compile React JSX unchanged. Z8ter does not automatically create React roots or manage their cleanup.
+Z8ter's Python routing and Jinja rendering work with other browser frameworks. To use React, configure a React-compatible Vite plugin and TypeScript settings, install the matching React packages, and mount and clean up React roots in your application. The generated JSX configuration targets Solid.
 
 ## Next steps
 

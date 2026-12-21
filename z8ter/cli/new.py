@@ -182,7 +182,7 @@ def new_project(project_name: str, path: str | None = None) -> int:
     print("Next steps:")
     print(f"  cd {target}")
     print("  uv sync")
-    print("  npm install")
+    print("  npm ci")
     print("  npm run build")
     print("  uv run npm run dev")
     return RC_OK

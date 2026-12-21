@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased (0.3.2.dev0)
+## 0.3.2 — 2026-12-21
+
+- Upgrade the starter to Solid 2 with `@solidjs/element`, `@solidjs/web` and
+  `@solidjs/vite-plugin`. The clock and online indicator release their timers
+  and listeners when removed. The API example supports retry after an error.
+- Ship the compiled starter CSS and JavaScript, use `npm ci` for reproducible
+  installs and check peer dependencies strictly in CI. The separate React
+  example now uses React 19.
+- For existing projects, follow the [upgrade guide](docs/getting-started.md#updating-an-existing-project)
+  and [Solid migration instructions](docs/react-components.md).
 
 - Discover routes in a stable order. Ignore imported endpoint classes, match
   literal pages ahead of dynamic ones, and keep API mounts and the health

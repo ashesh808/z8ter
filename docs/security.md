@@ -2,15 +2,9 @@
 
 Z8ter provides security middleware and account-protection utilities in `z8ter.security`. Register the middleware your application needs: a bare `AppBuilder` does not enable a complete security configuration. The packaged starter explicitly enables basic security headers, but does not enable authentication, CSRF protection, or rate limiting.
 
-## Z8ter 0.3.1 Compatibility
-
-Z8ter 0.3.1 requires Starlette `>=1.6,<2`; the published 0.3.0 release required Starlette below 1. Remove stale Starlette 0.x pins when upgrading and review direct Starlette usage in your app. See [Getting Started](getting-started.md) for upgrade commands.
-
-Version 0.3.1 also preserves form bodies after CSRF validation and bounds the memory used to replay them, as described below.
-
 ## Template escaping
 
-For HTML text and quoted attributes in 0.3.1 `.jinja` templates, use `{{ value | e }}`. The unreleased version on `main` adds `.jinja`, `.jinja2` and `.j2` to the autoescaped extensions. Check any use of `|safe` and keep it limited to trusted HTML. See [Views & Pages](views.md) for examples.
+Z8ter 0.3.2 enables autoescaping in `.jinja`, `.jinja2` and `.j2` files as well as HTML and XML templates. Pass ordinary strings for HTML text and quoted attribute values. Check any use of `|safe` and keep it limited to trusted HTML. See [Views & Pages](views.md#escaping-template-values) for examples and [Getting Started](getting-started.md#updating-an-existing-project) for upgrade instructions.
 
 ## Middleware
 
@@ -135,7 +129,7 @@ Configure handlers for the `z8ter.security` logger. Events include structured da
 The development extra includes `pip-audit`. In your active environment:
 
 ```bash
-python -m pip install "z8ter[dev]>=0.3.1,<0.4"
+python -m pip install "z8ter[dev]==0.3.2"
 python -m pip_audit
 ```
 

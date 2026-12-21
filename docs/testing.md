@@ -4,10 +4,10 @@
 
 ## Test Dependencies
 
-Z8ter 0.3.1 requires Starlette `>=1.6,<2`. Its development extra includes pytest, pytest-asyncio, `httpx`, and `httpx2`, including the client dependency used by current Starlette testing support:
+Z8ter 0.3.2 requires Starlette `>=1.6,<2`. The development extra includes pytest, pytest-asyncio, `httpx` and `httpx2` for the test client.
 
 ```bash
-python -m pip install "z8ter[dev]>=0.3.1,<0.4"
+python -m pip install "z8ter[dev]==0.3.2"
 python -m pytest
 ```
 
@@ -108,7 +108,7 @@ python -m pytest
 
 Choose test secrets, repositories, and providers explicitly when adding authentication, CSRF, email, or other integrations to this builder. Changing the app directory alone does not configure those services.
 
-## Checking HTTP behavior on main (unreleased)
+## Checking HTTP behavior
 
 After adding the `Products` class from [API Endpoints](api-endpoints.md), test the exact HTTP methods and headers your clients depend on. This example assumes the class has only `GET` at `/` and the generated `main.py` enables `use_errors()`.
 

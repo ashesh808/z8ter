@@ -44,9 +44,9 @@ Mount IDs are derived from the class's module. There is no supported public `api
 
 One instance of each API class is shared by its registered handlers. Keep request-specific values in local variables or `request.state`. Only decorated methods declared on the class are collected. Within a class, declare literal paths such as `/featured` before overlapping patterns such as `/{slug}`.
 
-### HEAD and allowed methods on main (unreleased)
+### HEAD and allowed methods
 
-`GET` handles `HEAD` by default. On `main`, an explicit `@API.endpoint("HEAD", "/")` handler takes precedence over `GET` at that same path, even when declared later. Give both handlers the same path pattern and return the same representation headers.
+`GET` handles `HEAD` by default. An explicit `@API.endpoint("HEAD", "/")` handler takes precedence over `GET` at that same path, even when declared later. Give both handlers the same path pattern and return the same representation headers.
 
 An unsupported method returns HTTP 405 with an `Allow` header listing all methods for that path, including implicit `HEAD`. With the `Products` example above, try these requests while the server is running.
 
@@ -110,7 +110,7 @@ return JSONResponse(
 )
 ```
 
-You can also raise `starlette.exceptions.HTTPException`. With `builder.use_errors()`, Z8ter selects HTML or JSON for the request. On the **unreleased main branch**, both formats preserve exception headers such as `Retry-After`, `WWW-Authenticate` and `Allow`. HTTP 204 and 304 responses from this handler have no body.
+You can also raise `starlette.exceptions.HTTPException`. With `builder.use_errors()`, Z8ter selects HTML or JSON for the request. Both formats preserve exception headers such as `Retry-After`, `WWW-Authenticate` and `Allow`. HTTP 204 and 304 responses from this handler have no body.
 
 ## Authentication
 

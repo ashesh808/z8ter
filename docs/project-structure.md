@@ -32,7 +32,7 @@ myapp/
       pages/
         index.ts
         about.ts
-      ui-components/              # Solid custom elements
+      ui-components/              # Solid 2 custom elements
       utils/
   static/
     css/output.css                # Tailwind output
@@ -66,7 +66,7 @@ endpoints/api/admin/reports.py       → /api/admin/reports
 
 A decorator path of `"/"` gives an endpoint with a trailing slash. See [API Endpoints](api-endpoints.md) for the shared-instance contract and custom routing.
 
-## Route order on main (unreleased)
+## Route order
 
 Discovery registers classes defined in each file and skips imported classes. The default builder checks explicit routes and the static mount first, then literal page paths, API mounts and parameterized pages. Nested API mounts precede their parents. An enabled `/health` route precedes discovered parameterized pages.
 
@@ -82,7 +82,7 @@ The generated layout puts `data-page="{{ page_id }}"` on **body**. The TypeScrip
 
 ## Frontend files
 
-The generated starter uses Solid and `solid-element`, with `vite-plugin-solid`. It does not use React by default. Import custom elements from the page module that needs them; an optional `pages/common.ts` can hold imports needed across pages.
+The starter uses Solid 2 custom elements. Import each element from the page module that needs it. An optional `pages/common.ts` can hold shared imports.
 
 Vite builds JavaScript into `static/js`; Tailwind separately builds `static/css/output.css`. The `/static` mount is added only when that directory exists. See [Interactive Islands](react-components.md).
 

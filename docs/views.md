@@ -30,7 +30,7 @@ class Hello(View):
 {# templates/pages/hello.jinja #}
 {% extends "base.jinja" %}
 {% block content %}
-  <h1>{{ title | e }}</h1>
+  <h1>{{ title }}</h1>
   <p>A page built with Python.</p>
 {% endblock %}
 ```
@@ -65,7 +65,7 @@ class ProductDetail(View):
 
 Supply the referenced template. Starlette converters also support strings, floats, UUIDs, and paths containing slashes. Custom paths do not change `page_id` or the content file lookup.
 
-Prefer one view per file or unique explicit paths. For multiple views with an inferred path, the builder can append the lowercase class name. Avoid duplicate explicit routes. See [Project Structure](project-structure.md) for the unreleased route ordering rules on `main`.
+Prefer one view per file or unique explicit paths. For multiple views with an inferred path, the builder can append the lowercase class name. Avoid duplicate explicit routes. See [route order](project-structure.md#route-order) for details.
 
 ## Render context and content
 
@@ -85,14 +85,14 @@ headings:
 ```
 
 ```jinja
-<p>{{ page_content.headings.subheading | e }}</p>
+<p>{{ page_content.headings.subheading }}</p>
 ```
 
 Custom context is merged into the standard context, then the loader supplies `page_content`. Do not rely on passing your own `page_content` value to override that loader; use another context key for application data.
 
-### Status and headers on main (unreleased)
+### Status and headers
 
-`View.render()` accepts two keyword-only options on `main`. The `status_code` defaults to 200 and `headers` accepts a mapping of strings. For example, a form handler can show the same template with an error message and HTTP 422.
+`View.render()` accepts two keyword-only options. The `status_code` defaults to 200 and `headers` accepts a mapping of strings. For example, a form handler can show the same template with an error message and HTTP 422.
 
 ```python
 # Inside Contact.post(), when the submitted name is empty
@@ -105,13 +105,11 @@ return self.render(
 )
 ```
 
-On 0.3.1, assign the result of `self.render(...)` to `response`. Set `response.status_code` and `response.headers["Cache-Control"]`, then return `response`.
-
 ### Escaping template values
 
-On **0.3.1**, the default Jinja environment autoescapes `.html`, `.htm` and `.xml` templates. For `.jinja`, `.jinja2` and `.j2`, escape untrusted text and quoted HTML attribute values explicitly, for example `{{ display_name | e }}`.
+Z8ter 0.3.2 enables Jinja autoescaping for `.jinja`, `.jinja2`, `.j2`, `.html`, `.htm` and `.xml`. Pass ordinary strings to the template. For example, `{{ display_name }}` renders `A & B` as `A &amp; B` in the HTML source.
 
-The **unreleased main branch** also autoescapes `.jinja`, `.jinja2` and `.j2`. Pass ordinary strings to Jinja and review any uses of `|safe` before upgrading. Only use `|safe` for trusted HTML.
+When upgrading, check for text you previously escaped in Python. Escaping it again can display literal entities in the browser. Reserve `|safe` for trusted HTML.
 
 ## Base layout and assets
 
@@ -153,9 +151,13 @@ class Contact(View):
         async with request.form() as form:
             name = str(form.get("name", "")).strip()
         if not name:
-            return self.render(request, "pages/contact.jinja", {
-                "error": "Name is required"
-            })
+            return self.render(
+                request,
+                "pages/contact.jinja",
+                {"error": "Name is required"},
+                status_code=422,
+                headers={"Cache-Control": "no-store"},
+            )
         # Persist or send the validated submission in your application.
         return RedirectResponse("/contact", status_code=303)
 ```
@@ -163,9 +165,9 @@ class Contact(View):
 For a CSRF-protected form, include the token in its template:
 
 ```jinja
-{% if error %}<p role="alert">{{ error | e }}</p>{% endif %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
 <form method="post">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token | e }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <label>Name <input name="name" required></label>
   <button type="submit">Send</button>
 </form>
