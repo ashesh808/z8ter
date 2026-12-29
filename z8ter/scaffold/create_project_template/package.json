@@ -8,7 +8,7 @@
     "daisyui": "^5.8.3",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
-    "vite": "^8.2.2"
+    "vite": "^8.4.6"
   },
   "scripts": {
     "dev:css": "npx @tailwindcss/cli -i src/css/app.css -o static/css/output.css -w",
